@@ -1,0 +1,109 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "data": {
+          "name": "Anlage",
+          "state": "Betriebszustand (Zahlencode)",
+          "feed": "Förderzeit",
+          "pause": "Pausenzeit",
+          "capacity": "Lagerkapazität (kg)",
+          "stock": "Geschätzter Anfangsbestand (kg)",
+          "confirm": "Ich bestätige den geschätzten Anfangsbestand",
+          "threshold": "Warnschwelle (kg)",
+          "auger": "Förderleistung (kg/h)",
+          "price": "Preis (EUR/t, 0 deaktiviert Kosten)"
+        },
+        "description": "Nur Zustand 4 zählt. Die Förderleistung ist ein Schätzwert."
+      }
+    },
+    "error": {
+      "sources": "Drei verschiedene Sensoren mit numerischem Zustand 0–12 und Zeiten in ms, s, min oder h wählen.",
+      "stock": "Namen, Bestand und Warnschwelle prüfen und Bestand bestätigen."
+    },
+    "abort": {
+      "already_configured": "Bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "auger": "Förderleistung (kg/h)",
+          "price": "Preis (EUR/t, 0 deaktiviert Kosten)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "rate": {
+        "name": "Geschätzter Verbrauch pro Stunde"
+      },
+      "total": {
+        "name": "Geschätzter Gesamtverbrauch"
+      },
+      "stock": {
+        "name": "Geschätzter Bestand"
+      },
+      "percent": {
+        "name": "Füllstand"
+      },
+      "coverage": {
+        "name": "Datenabdeckung"
+      },
+      "day": {
+        "name": "Tagesverbrauch"
+      },
+      "month": {
+        "name": "Monatsverbrauch"
+      },
+      "year": {
+        "name": "Jahresverbrauch"
+      },
+      "day_cost": {
+        "name": "Tageskosten"
+      },
+      "month_cost": {
+        "name": "Monatskosten"
+      },
+      "year_cost": {
+        "name": "Jahreskosten"
+      }
+    },
+    "binary_sensor": {
+      "low": {
+        "name": "Niedriger Bestand"
+      },
+      "invalid": {
+        "name": "Ungültige Quelldaten"
+      }
+    }
+  },
+  "services": {
+    "set_stock": {
+      "name": "Bestand setzen",
+      "description": "Ersetzt den geschätzten Bestand.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage"
+        },
+        "kg": {
+          "name": "Menge"
+        }
+      }
+    },
+    "add_delivery": {
+      "name": "Lieferung hinzufügen",
+      "description": "Erhöht den Bestand um die Liefermenge.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage"
+        },
+        "kg": {
+          "name": "Menge"
+        }
+      }
+    }
+  }
+}

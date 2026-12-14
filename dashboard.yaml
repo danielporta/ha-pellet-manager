@@ -1,0 +1,20 @@
+# IDs an die tatsächlich erzeugten Entitäten anpassen.
+type: vertical-stack
+cards:
+  - type: gauge
+    entity: sensor.pellet_manager_fullstand
+    min: 0
+    max: 100
+    name: Pelletlager
+  - type: entities
+    title: Verbrauch und Bestand
+    entities:
+      - sensor.pellet_manager_geschatzter_bestand
+      - sensor.pellet_manager_geschatzter_verbrauch_pro_stunde
+      - sensor.pellet_manager_tagesverbrauch
+      - sensor.pellet_manager_monatsverbrauch
+      - sensor.pellet_manager_jahresverbrauch
+      - sensor.pellet_manager_monatskosten
+      - sensor.pellet_manager_datenabdeckung
+      - binary_sensor.pellet_manager_niedriger_bestand
+      - binary_sensor.pellet_manager_ungultige_quelldaten

@@ -1,0 +1,109 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "data": {
+          "name": "Installation",
+          "state": "Operating state (numeric code)",
+          "feed": "Feed duration",
+          "pause": "Pause duration",
+          "capacity": "Capacity (kg)",
+          "stock": "Estimated initial stock (kg)",
+          "confirm": "I confirm the estimated initial stock",
+          "threshold": "Low stock threshold (kg)",
+          "auger": "Auger capacity (kg/h)",
+          "price": "Price (EUR/t, 0 disables costs)"
+        },
+        "description": "Only state 4 counts. Auger capacity is an estimate."
+      }
+    },
+    "error": {
+      "sources": "Select three distinct sensors with state 0–12 and durations in ms, s, min or h.",
+      "stock": "Check name, stock and threshold and confirm stock."
+    },
+    "abort": {
+      "already_configured": "Already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "auger": "Auger capacity (kg/h)",
+          "price": "Price (EUR/t, 0 disables costs)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "rate": {
+        "name": "Estimated consumption rate"
+      },
+      "total": {
+        "name": "Estimated total consumption"
+      },
+      "stock": {
+        "name": "Estimated stock"
+      },
+      "percent": {
+        "name": "Fill level"
+      },
+      "coverage": {
+        "name": "Data coverage"
+      },
+      "day": {
+        "name": "Daily consumption"
+      },
+      "month": {
+        "name": "Monthly consumption"
+      },
+      "year": {
+        "name": "Yearly consumption"
+      },
+      "day_cost": {
+        "name": "Daily cost"
+      },
+      "month_cost": {
+        "name": "Monthly cost"
+      },
+      "year_cost": {
+        "name": "Yearly cost"
+      }
+    },
+    "binary_sensor": {
+      "low": {
+        "name": "Low stock"
+      },
+      "invalid": {
+        "name": "Invalid source data"
+      }
+    }
+  },
+  "services": {
+    "set_stock": {
+      "name": "Set stock",
+      "description": "Replace the estimated stock.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation"
+        },
+        "kg": {
+          "name": "Quantity"
+        }
+      }
+    },
+    "add_delivery": {
+      "name": "Add delivery",
+      "description": "Increase stock by the delivered quantity.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation"
+        },
+        "kg": {
+          "name": "Quantity"
+        }
+      }
+    }
+  }
+}
