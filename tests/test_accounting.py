@@ -74,3 +74,32 @@ def test_bad_storage(record):
             else {},
             6000,
         )
+
+
+def test_forecast_window_across_midnight():
+    zone = ZoneInfo("Europe/Berlin")
+
+    def local(value):
+        return datetime.fromtimestamp(value, zone)
+
+    data = Ledger(100)
+    today = datetime(2026, 1, 1, tzinfo=zone).timestamp()
+    for start in range(int(today) - 7 * 86400 - 30, int(today), 300):
+        data.allocate(0.01, start, start + 300, local, 300)
+    amount, days = data.history(local(today), 7)
+    assert days == 7
+    assert amount == pytest.approx(20.16)
+    assert data.periods["year"][1] == pytest.approx(0.009)
+
+
+@pytest.mark.parametrize(
+    "duration,estimate,end", [(86400, 49, 60), (86400, 100, 80), (86399, 60, 40)]
+)
+def test_calibration_rejects_small_samples_or_outliers(duration, estimate, end):
+    data = Ledger(100)
+    data.measure(100, 6000, 0, 10, 0.15)
+    data.total = estimate
+    data.covered = duration
+    data.measure(end, 6000, duration, 10, 0.15)
+    assert data.proposal is None
+    assert data.stock == end

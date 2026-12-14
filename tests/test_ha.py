@@ -151,6 +151,26 @@ async def run(path):
             {"config_entry_id": first.entry_id},
             blocking=True,
         )
+    # Simulate a completed, well-covered measurement window on the first entry.
+    ledger = first.runtime_data.data.ledger
+    ledger.reference["time"] -= 90000
+    ledger.reference["stock"] = 100
+    ledger.covered += 90000
+    ledger.observed += 90000
+    ledger.total += 50
+    await hass.services.async_call(
+        "pellet_manager", "measure_stock", payload, blocking=True
+    )
+    assert ledger.proposal == pytest.approx(10.24)
+    await hass.services.async_call(
+        "pellet_manager",
+        "apply_calibration",
+        {"config_entry_id": first.entry_id},
+        blocking=True,
+    )
+    assert await hass.config_entries.async_reload(first.entry_id)
+    assert first.runtime_data.capacity == pytest.approx(10.24)
+    assert first.runtime_data.data.ledger.total == ledger.total
     for model, value, unit in (
         ("modulation", 50, "%"),
         ("levels", 3, None),

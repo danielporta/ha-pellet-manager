@@ -18,3 +18,12 @@ cards:
       - sensor.pellet_manager_datenabdeckung
       - binary_sensor.pellet_manager_niedriger_bestand
       - binary_sensor.pellet_manager_ungultige_quelldaten
+  - type: entities
+    title: Reichweite und Messqualität
+    entities:
+      - sensor.pellet_manager_datenqualitat
+      - sensor.pellet_manager_verbrauch_letzte_7_tage
+      - sensor.pellet_manager_verbrauch_letzte_30_tage
+      - sensor.pellet_manager_tagesmittel_letzte_7_tage
+      - sensor.pellet_manager_geschatzte_reichweite
+      - sensor.pellet_manager_zeit_bis_zur_warnschwelle

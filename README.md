@@ -1,6 +1,6 @@
 # Pellet Manager
 
-Pellet Manager schätzt den Pelletverbrauch aus drei vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version 0.1.0 wurde mit synthetischen Daten unter [Home Assistant Core 2025.12.5](https://github.com/home-assistant/core/releases/tag/2025.12.5) getestet. Der Praxistest steht aus.
+Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Der lokale Stand **1.0.0** wurde mit synthetischen Daten unter Home Assistant Core 2025.12.5 und 2026.12.2 getestet. Die Validierung am Referenzkessel und die Veröffentlichung stehen aus.
 
 ## Installation
 
@@ -8,7 +8,18 @@ Pellet Manager schätzt den Pelletverbrauch aus drei vorhandenen Home-Assistant-
 2. Alternativ nach Veröffentlichung die GitHub-URL in HACS unter „Benutzerdefinierte Repositories“ als Integration hinzufügen, Pellet Manager herunterladen und HA neu starten.
 3. Unter Einstellungen → Geräte & Dienste → Integration hinzufügen „Pellet Manager“ auswählen. Je Anlage einen eigenen Namen vergeben.
 
-Als Quelle eignet sich etwa die [ÖkoFEN-Integration](https://github.com/dominikamann/oekofen-pellematic-compact). Andere Quellen benötigen dieselbe Zustandscodierung.
+Als Quelle eignet sich etwa die [ÖkoFEN-Integration](https://github.com/dominikamann/oekofen-pellematic-compact). Im ersten Schritt das Verbrauchsmodell wählen. Jeder Eintrag führt eine eigene Bilanz. Für ein Lager nur einen Eintrag zur Verbrauchsabrechnung verwenden.
+
+| Modell | Quellen und Verhalten |
+| --- | --- |
+| `auger` | Zustand, Förder- und Pausenzeit. Eine zusätzliche Modulation in % liefert eine unabhängige Vergleichsrate. Deren Ausfall beeinflusst die Hauptbilanz nicht. |
+| `modulation` | Zustand und Modulation von 0 bis 100 %. Rate in kg/h = Nennleistung in kW × Modulation / 100 / Heizwert / Wirkungsgrad. Standardwerte 20 kW, 4,8 kWh/kg und 0,90. Die lineare Leistungsannahme muss vor Ort geprüft werden. |
+| `levels` | Zustand und einheitlose numerische Stufe. Die Tabelle `1=0.36,2=0.72,3=1.08` weist jeder Stufe direkt kg/h zu. Auch inaktive Stufen wie 0 explizit hinterlegen. Unbekannte Stufen erzeugen eine Lücke. |
+| `counter` | Fortlaufender Verbrauchszähler in g, kg oder t. Nur positive Differenzen zählen. Nach Neustart, Rückgang oder Datenlücke wird ein neuer Ausgangswert gesetzt. Keine Tageszähler oder Restbestände auswählen. |
+
+Beim Zählermodell ist die Rate ein rückblickender Mittelwert zwischen Änderungen. Nach einer Frischefrist ohne Änderung bei weiterhin gültigen Meldungen zeigt sie 0. Die Bilanz verwendet ausschließlich gemeldete Differenzen. Bei grober Zählerauflösung können sich Mengen um die Tagesgrenze verschieben.
+
+### Einrichtung am Beispiel ÖkoFEN
 
 | Feld | Bedeutung |
 | --- | --- |
@@ -24,7 +35,7 @@ Zeiten benötigen ms, s, min oder h. Vor der Nutzung beide HA-Werte im Leistungs
 
 ## Schätzung und Grenzen
 
-Nur Zustand 4 (Leistungsbrand) zählt. Für alle übrigen bekannten Codes gilt bei gültigen Eingaben 0 kg/h. Dadurch können Zündung und Softstart fehlen. Dauerlauf (0) ist noch zu prüfen. Unbekannte Codes, negative oder fehlende Zeiten sowie eine Zyklusdauer von null im Leistungsbrand führen zu einer unbekannten Rate.
+Standardmäßig zählt nur Zustand 4 (Leistungsbrand). Unter „Konfigurieren“ können geprüfte aktive Codes kommagetrennt angegeben werden. Codes außerhalb 0–12 werden nur akzeptiert, wenn sie ausdrücklich als aktiv ausgewählt wurden. Für alle übrigen bekannten Codes gilt bei gültigen Eingaben 0 kg/h. Dadurch können Zündung und Softstart fehlen. Dauerlauf (0) ist noch zu prüfen. Unbekannte Codes, negative oder fehlende Zeiten sowie eine Zyklusdauer von null im Leistungsbrand führen zu einer unbekannten Rate.
 
 ```text
 Rate [kg/h] = Förderleistung × Förderzeit / (Förderzeit + Pausenzeit)
@@ -32,11 +43,17 @@ Rate [kg/h] = Förderleistung × Förderzeit / (Förderzeit + Pausenzeit)
 
 Der Startwert 9,42 kg/h ist eine Näherung aus 20 kW, 4,8 kWh/kg, 90 % Wirkungsgrad und dem Förderanteil 7726 / (7726 + 8000). Er ist weder gemessen noch eine Herstellerangabe. Das Beispiel ergibt rund 4,63 kg/h. Die Modulation geht nicht nochmals ein. Unter „Konfigurieren“ gilt eine neue Förderleistung ab dem Änderungszeitpunkt. Für die Kalibrierung über einen gut erfassten Zeitraum die alte Förderleistung mit dem Verhältnis aus tatsächlichem und geschätztem Verbrauch multiplizieren.
 
-Bei Zustandsänderungen und alle 30 Sekunden prüft die Integration den HA-Zustand. Für ein gültiges Intervall multipliziert sie die vorherige Rate mit der verstrichenen Zeit in Stunden (linke Rechteckregel). Beide Endpunkte müssen gültig sein. Ist eine der letzten HA-Meldungen älter als fünf Minuten oder die Lücke größer, entfällt das Intervall. Auch unveränderte Werte müssen regelmäßig gemeldet werden. Ein HA-Bericht garantiert keine frische Gerätemessung.
+Bei Zustandsänderungen und alle 30 Sekunden prüft die Integration den HA-Zustand. Für ein gültiges Intervall multipliziert sie die vorherige Rate mit der verstrichenen Zeit in Stunden (linke Rechteckregel). Beide Endpunkte müssen gültig sein. Überschreitet das Alter einer benötigten HA-Meldung oder der Abstand der Auswertungen die Frischefrist, entfällt das Intervall. Standard sind 300 Sekunden, einstellbar von 30 bis 86400 Sekunden. Bei zeitversetzten Aktualisierungen werden die jeweils letzten gültigen Werte kombiniert. Kurze Zwischenzustände können die Schätzung beeinflussen. Auch unveränderte Werte müssen regelmäßig gemeldet werden. Ein HA-Bericht garantiert keine frische Gerätemessung.
 
 Die Datenabdeckung zeigt den Anteil gezählter Sekunden an der überwachten Laufzeit, einschließlich gültiger Stillstandszeiten. HA-Ausfallzeiten bleiben außen vor. „Ungültige Quelldaten“ meldet aktuelle Lücken. Bei Lücken bleiben Bestand und Gesamtverbrauch stehen. Ein leerer Schätzbestand begrenzt den Verbrauchszähler nicht.
 
 Tages-, Monats- und Jahreswerte richten sich nach der HA-Zeitzone. Intervalle über Mitternacht werden aufgeteilt. Die Zeiträume überlappen sich und dürfen nicht addiert werden. Für eigene Langzeitstatistiken den Gesamtverbrauch verwenden. Die Kosten bewerten den gesamten jeweiligen Zeitraum mit dem **aktuellen** Preis, auch nach einer Preisänderung.
+
+## Reichweite und Messqualität
+
+Die Qualitätsanzeige unterscheidet gültige, fehlende, ungültige und veraltete Daten sowie Zählerstart und Rücksetzung. Die Attribute `valid_days_7` und `valid_days_30` zählen ausreichend erfasste Tage. Die letzten sieben oder dreißig abgeschlossenen lokalen Kalendertage liefern erst einen Verbrauchswert, wenn jeder Tag mindestens 95 % Zeitabdeckung inklusive HA-Ausfällen erreicht. Ein Tag mit Zeitumstellung kann 23 oder 25 Stunden haben. Fehlende Minuten werden nicht hochgerechnet.
+
+Die Reichweite teilt den Bestand durch den mittleren Tagesverbrauch der letzten sieben abgeschlossenen Tage. Bis zur Warnung zählt die Menge oberhalb der Warnschwelle. Bei fehlender Historie, ungültigen aktuellen Daten oder einem Mittel von null bleibt die Prognose unbekannt. Wetter, Jahreszeiten und Änderungen des Heizbedarfs können die Reichweite stark beeinflussen.
 
 ## Bestand ändern
 
@@ -47,17 +64,40 @@ action: pellet_manager.add_delivery
 data:
   config_entry_id: "EINTRAGS_ID"
   kg: 750
+  price: 310  # optional, EUR/t
 ```
 
-Für eine Korrektur `pellet_manager.set_stock` mit denselben Feldern verwenden. Lieferungen müssen positiv sein, Korrekturen dürfen null sein. Überfüllung wird abgelehnt. Beide Aktionen speichern sofort und lassen den Verbrauchszähler unverändert. Das Attribut `last_transaction` am Bestand enthält die letzte Änderung mit Unix-Zeit, Menge und Vorher-/Nachher-Werten.
+Für eine Korrektur `pellet_manager.set_stock` mit denselben Feldern verwenden. Lieferungen müssen positiv sein, Korrekturen dürfen null sein. Überfüllung wird abgelehnt. Der Lieferpreis steht im Journal. Für die Kostensensoren gilt weiterhin der konfigurierte aktuelle Preis. Beide Aktionen speichern sofort und lassen den Verbrauchszähler unverändert. Das Attribut `last_transaction` am Bestand enthält die letzte Änderung mit Unix-Zeit, Menge und Vorher-/Nachher-Werten.
+
+Mit `pellet_manager.get_history` und `config_entry_id` als einzigem Feld liefert HA die Buchungen als Antwort im Feld `transactions`. Das Journal umfasst Lieferungen, Korrekturen, Referenzmessungen und Förderleistungsänderungen ab dem Upgrade. Die Zeitstempel sind Unix-Sekunden. Die letzte alte Transaktion bleibt erhalten.
+
+### Kalibrierung der Schnecke
+
+1. Einen verlässlich bestimmten Bestand in kg mit `pellet_manager.measure_stock` erfassen. Diese Aktion setzt den Bestand und startet ein Messintervall. Die Felder heißen `config_entry_id` und `kg`.
+2. Alle Lieferungen über `add_delivery` buchen. Eine gewöhnliche Korrektur mit `set_stock` beendet die Messreihe und verwirft den Vorschlag.
+3. Den nächsten verlässlichen Bestand wieder mit `measure_stock` erfassen. Der tatsächliche Verbrauch ergibt sich aus Anfangsbestand plus Lieferungen minus Endbestand.
+4. Den Sensor „Kalibriervorschlag“ und die Bilanz im Journal prüfen. `pellet_manager.apply_calibration` mit der Eintrags-ID übernimmt den Vorschlag ab sofort. Der Sensor „Aktuelle Förderleistung“ zeigt den wirksamen Wert. Ein geänderter manueller Wert in den Optionen ersetzt die gelernte Förderleistung. Nach der Übernahme eine neue Referenzmessung beginnen.
+
+Die exponentielle Glättung verwendet `neu = bisher × (1 + Lernrate × (tatsächlich / geschätzt − 1))`. Voreingestellt sind 0,15. Ein Vorschlag setzt mindestens 24 Stunden, 50 kg geschätzten Verbrauch, 95 % Abdeckung der verstrichenen Zeit und ein Verhältnis zwischen 0,5 und 2 voraus. Das sind vorsichtige Softwarevorgaben ohne Messnachweis für diese Anlage. Eine ungenaue Füllstandsschätzung oder ein Lieferschein allein reicht als Referenz nicht aus.
+
+## Speicherung und Upgrade von 0.1.0
+
+Vor dem Upgrade ein HA-Backup anlegen und die Integrationsdateien bei erhaltenem Konfigurationseintrag aktualisieren. Bestehende Einträge verwenden weiterhin `auger`. Bestand, Zähler, Perioden und manuelle Einstellungen bleiben erhalten. Die neue Tageshistorie beginnt beim Upgrade. Ein Downgrade erfordert das zugehörige Backup. Bei beschädigter Speicherdatei den Speicherstand aus einem Backup wiederherstellen.
 
 Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Reguläre Änderungen werden bis zu 60 Sekunden gebündelt. Bei einem Absturz kann das letzte Speicherintervall fehlen. Nach einem Neustart beginnt die Zeitmessung neu. Löschen des Eintrags entfernt dessen gespeicherten Stand.
 
 [Dashboard-Beispiel](dashboard.yaml) als manuelle Karte einfügen und alle IDs anhand der erzeugten Entitäten ersetzen. Es werden ausschließlich eingebaute Karten verwendet.
 
+## Prüfung an der Referenzanlage
+
+- Im Leistungsbrand zwei von null verschiedene Zeiten und deren Einheiten mit den HA-Zuständen abgleichen. Nur synthetische Beispiele ins Repository aufnehmen.
+- Beim Übergang von Zustand 4 in den Nachlauf prüfen, ob die Rate auf null fällt. Bei einer fehlenden Quelle müssen Rate und Qualität die Lücke zeigen.
+- Bei einem geplanten HA-Neustart Bestand und Gesamtverbrauch davor und danach vergleichen. Es darf keine nachträgliche Buchung der Ausfallzeit geben.
+- Über einen repräsentativen Zeitraum die Bilanz aus zwei gemessenen Beständen und sämtlichen Lieferungen mit der Schätzung vergleichen. Abweichung und Abdeckung zusammen beurteilen.
+
 ## Entwicklung
 
-`model.py` enthält Berechnung und Buchungen, `storage.py` die Persistenz. Der HA-Adapter in `__init__.py` verbindet Ereignisse und Aktionen mit den Entitätsplattformen. Tests mit Python 3.13 im Repository-Stamm ausführen.
+`model.py` enthält Berechnung und Buchungen, `storage.py` die Persistenz. Der HA-Adapter in `__init__.py` verbindet Ereignisse und Aktionen mit den Entitätsplattformen. Tests mit Python 3.13 oder 3.14 (passende Version in der ersten Zeile wählen) im Repository-Stamm ausführen.
 
 ```sh
 python3.13 -m venv .venv
