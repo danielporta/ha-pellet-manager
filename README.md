@@ -67,3 +67,12 @@ LITELLM_LOCAL_MODEL_COST_MAP=True .venv/bin/python -m pytest -q
 ```
 
 Vor Veröffentlichung GitHub-Adresse und Codeowner im Manifest bestätigen, Beschreibung und Themen im Repository setzen und die CI-Prüfungen [HACS](https://www.hacs.xyz/docs/publish/integration/) und Hassfest kontrollieren. Lizenzvorschlag ist MIT. Eine Freigabe steht aus.
+
+## Credits und technische Vorbilder
+
+Danke an die Autorinnen und Autoren dieser Projekte. Pellet Manager implementiert die Verfahren eigenständig.
+
+- [Mauricio Díaz Orlich / Pellet Tracker](https://github.com/madd0/pellet_tracker) (MIT) gab den Anstoß für die exponentiell geglättete Kalibrierung, diskrete Leistungsstufen und die Reichweitenanzeige. Hier beruhen die Kalendertage auf vollständigen Tagesbilanzen.
+- [Christian Karrié / oekofen-api](https://github.com/ckarrie/oekofen-api) (MIT) dokumentiert ÖkoFEN-Metadaten, Faktoren und Überlegungen zur Auswertung der Modulation.
+- [Peter Fuerle / Oekofen-Spy](https://gitlab.com/p3605/oekofen-spy) (MIT) inspirierte die energiebasierte Verbrauchsschätzung aus Leistung, Betriebsdauer und Heizwert. Pellet Manager berücksichtigt zusätzlich Modulationsgrad und Wirkungsgrad.
+- [dominikamann und Mitwirkende / ÖkoFEN Pellematic & GreenFOX](https://github.com/dominikamann/oekofen-pellematic-compact) (Apache-2.0) stellen die HA-Datenquelle der Referenzanlage bereit. Ihre Sensorimplementierung und Dokumentation halfen bei der Einordnung von Zeitwerten und firmwareabhängigen Attributen.

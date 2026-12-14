@@ -1,7 +1,9 @@
 """Pure estimation and accounting. All timestamps are UTC epoch seconds."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from math import isfinite
+
+from .accounting import Ledger
 
 MAX_GAP = 300
 UNITS = {"ms": 0.001, "s": 1, "min": 60, "h": 3600}
@@ -25,57 +27,21 @@ def estimate(state, feed, pause, capacity):
 
 
 @dataclass
-class Ledger:
-    stock: float
-    total: float = 0
-    observed: float = 0
-    covered: float = 0
-    transaction: dict = field(default_factory=dict)
-    periods: dict = field(default_factory=dict)
-
-    def allocate(self, kg, start, end, local):
-        """Split short intervals at local midnight, including month/year changes."""
-        date = local(end).date()
-        midnight = (
-            local(end).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-        )
-        fraction = (
-            min(1, max(0, (end - midnight) / (end - start))) if end > start else 1
-        )
-        for key, length in (("day", 10), ("month", 7), ("year", 4)):
-            label = date.isoformat()[:length]
-            old, value = self.periods.get(key, (None, 0))
-            amount = (
-                kg
-                if local(start).date().isoformat()[:length] == label
-                else kg * fraction
-            )
-            self.periods[key] = (label, (value if old == label else 0) + amount)
-
-    def adjust(self, action, kg, limit, now):
-        result = self.stock + kg if action == "add_delivery" else kg
-        if not 0 <= result <= limit or kg < 0 or (action == "add_delivery" and not kg):
-            raise ValueError
-        self.transaction = dict(
-            action=action, kg=kg, before=self.stock, after=result, time=now
-        )
-        self.stock = result
-
-
-@dataclass
 class Meter:
     ledger: Ledger
     last: float | None = None
     rate: float | None = None
     expires: float = 0
+    quality: str = "missing"
+    comparison: float | None = None
 
-    def sample(self, now, rate, expires):
+    def sample(self, now, rate, expires, max_gap=MAX_GAP):
         data = self.ledger
         if self.last is not None and now > self.last:
             elapsed = now - self.last
             data.observed += elapsed
             if (
-                elapsed <= MAX_GAP
+                elapsed <= max_gap
                 and self.rate is not None
                 and rate is not None
                 and now <= min(self.expires, expires)
