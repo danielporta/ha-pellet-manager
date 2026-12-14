@@ -73,12 +73,36 @@ async def run(path):
         invalid = await hass.config_entries.flow.async_configure(
             flow_id, {**data, "feed": data["pause"]}
         )
-        assert invalid["errors"]["base"] == "sources"
+        assert invalid["errors"] == {"feed": "duplicate", "pause": "duplicate"}
+        invalid = await hass.config_entries.flow.async_configure(
+            flow_id, {**data, "active": "Leistungsbrand"}
+        )
+        assert invalid["errors"] == {"active": "invalid_codes"}
+        hass.states.async_set(data["feed"], 0, {"unit_of_measurement": "kg"})
+        invalid = await hass.config_entries.flow.async_configure(flow_id, data)
+        assert invalid["errors"] == {"feed": "duration_unit"}
+        hass.states.async_set(data["feed"], 0, {"unit_of_measurement": "s"})
+        hass.states.async_set(data["pause"], 0, {"unit_of_measurement": "s"})
+        if prefix == "b":
+            hass.states.async_set(data["modulation"], "unavailable")
+            hass.states.async_set(data["state"], 5)
         result = await hass.config_entries.flow.async_configure(flow_id, data)
         await hass.async_block_till_done()
         entry = result["result"]
         assert entry.state.value == "loaded"
-        assert entry.runtime_data.data.rate == 5
+        meter = entry.runtime_data.data
+        if prefix == "a":
+            assert meter.rate is None and meter.quality == "invalid"
+        else:
+            assert meter.rate == 0 and meter.quality == "ok"
+            assert meter.comparison is None
+            hass.states.async_set(data["modulation"], 50, {"unit_of_measurement": "%"})
+        assert meter.ledger.total == 0
+        hass.states.async_set(data["feed"], 1, {"unit_of_measurement": "s"})
+        hass.states.async_set(data["pause"], 1, {"unit_of_measurement": "s"})
+        hass.states.async_set(data["state"], 4)
+        await hass.async_block_till_done()
+        assert meter.rate == 5
         entries.append(entry)
     first, second = entries
     assert len(hass.states.async_entity_ids("binary_sensor")) == 4

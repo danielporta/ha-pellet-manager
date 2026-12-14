@@ -6,7 +6,8 @@ from homeassistant.core import callback
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
 from . import DOMAIN
-from .inputs import MODELS, active_codes, level_rates, modulation, primary, sources
+from .inputs import MODELS, active_codes, level_rates, parse_input, sources
+from .model import UNITS
 
 SENSOR = EntitySelector(EntitySelectorConfig(domain="sensor"))
 POSITIVE = vol.All(vol.Coerce(float), vol.Range(min=0.0001, max=1e6))
@@ -44,33 +45,57 @@ def tuning(values, initial=False):
     return schema
 
 
-def valid_settings(config):
-    try:
-        if config.get("model") != "counter":
+def settings_errors(config):
+    errors = {}
+    if config.get("model") != "counter":
+        try:
             active_codes(config)
-        if config.get("model") == "levels":
+        except ValueError:
+            errors["active"] = "invalid_codes"
+    if config.get("model") == "levels":
+        try:
             level_rates(config)
-    except ValueError:
-        return False
-    return True
+        except ValueError:
+            errors["rates"] = "invalid_rates"
+    return errors
 
 
-def valid_inputs(hass, config):
-    try:
-        ids = [config[key] for key in sources(config)]
-        if len(set(ids)) != len(ids):
-            return False
-        values = {}
-        for key in sources(config):
-            state = hass.states.get(config[key])
-            if not state:
-                return False
-            values[key] = (state.state, state.attributes.get("unit_of_measurement"))
-        if "modulation" in values:
-            modulation(config, values["modulation"])
-        return primary(config, values) is not None
-    except (ValueError, KeyError, OverflowError, TypeError):
-        return False
+def source_errors(hass, config):
+    """Check configuration without requiring a valid live firing cycle."""
+    errors = settings_errors(config)
+    if errors:
+        return errors
+    seen = {}
+    for key in sources(config):
+        entity_id = config[key]
+        if entity_id in seen:
+            errors[key] = errors[seen[entity_id]] = "duplicate"
+            continue
+        seen[entity_id] = key
+        state = hass.states.get(entity_id)
+        if state is None:
+            errors[key] = "missing_entity"
+            continue
+        unit = (state.attributes.get("unit_of_measurement") or "").strip()
+        waiting = state.state in ("unknown", "unavailable")
+        if waiting and not unit:
+            continue
+        if key in ("feed", "pause") and unit not in UNITS:
+            errors[key] = "duration_unit"
+        elif key == "modulation" and unit != "%":
+            errors[key] = "invalid_modulation"
+        elif key == "counter" and unit not in ("kg", "t", "g"):
+            errors[key] = "invalid_counter"
+        elif key in ("state", "level") and unit:
+            errors[key] = "unitless"
+        elif not waiting:
+            try:
+                parse_input(config, key, (state.state, unit))
+            except (ValueError, KeyError, TypeError, OverflowError):
+                errors[key] = (
+                    "duration_value" if key in ("feed", "pause") else f"invalid_{key}"
+                )
+    return errors
 
 
 class PelletFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -94,16 +119,15 @@ class PelletFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input:
             d = {"model": self.model, **user_input}
-            if not valid_settings(d) or not valid_inputs(self.hass, d):
-                errors["base"] = "sources"
-            elif not (
+            errors = source_errors(self.hass, d)
+            if not (
                 d["confirm"]
                 and d["name"].strip()
                 and 0 <= d["stock"] <= d["capacity"]
                 and 0 <= d["threshold"] <= d["capacity"]
             ):
                 errors["base"] = "stock"
-            else:
+            if not errors:
                 keys = MODELS[d.get("model", "auger")]
                 await self.async_set_unique_id("|".join(d[k] for k in keys))
                 self._abort_if_unique_id_configured()
@@ -138,12 +162,15 @@ class Options(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         entry = self.config_entry
         values = {**entry.data, **entry.options}
-        if user_input is not None and valid_settings({**values, **user_input}):
+        errors = settings_errors({**values, **user_input}) if user_input else {}
+        if user_input is not None and not errors:
             return self.async_create_entry(
                 title="", data={**entry.options, **user_input}
             )
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(tuning(values)),
-            errors={"base": "sources"} if user_input else {},
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(tuning(values)), user_input
+            ),
+            errors=errors,
         )

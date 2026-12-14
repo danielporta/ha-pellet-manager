@@ -1,6 +1,6 @@
 # Pellet Manager
 
-Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Der lokale Stand **1.0.0** wurde mit synthetischen Daten unter Home Assistant Core 2025.12.5 und 2026.12.2 getestet. Die Validierung am Referenzkessel und die Veröffentlichung stehen aus.
+Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.1** wurde mit synthetischen Daten unter Home Assistant Core 2025.12.5 und 2026.12.2 getestet. Die Validierung am Referenzkessel steht aus.
 
 ## Installation
 
@@ -30,6 +30,8 @@ Beim Zählermodell ist die Rate ein rückblickender Mittelwert zwischen Änderun
 | Anfangsbestand | Selbst schätzen und ausdrücklich bestätigen. Die Lagerkapazität ist kein Füllstand. |
 | Förderleistung | Geschätzter Durchsatz bei ununterbrochener Förderung in kg/h |
 | Preis | EUR pro Tonne. Bei 0 bleiben die Kosten unbekannt. |
+
+Bei der Einrichtung von `auger` als aktive Codes zunächst nur `4` eingeben. Die Vergleichsmodulation kann leer bleiben. Vorübergehend unbekannte oder nicht verfügbare Sensorwerte verhindern die Einrichtung ab 1.0.1 nicht. Fehlende Einheiten bei solchen Werten werden erst beim nächsten verfügbaren Messwert geprüft. Bei Zustand 4 und zweimal 0 s bleibt die Rate unbekannt. Im Nachlauf (5) sind zweimal 0 s gültig.
 
 Zeiten benötigen ms, s, min oder h. Vor der Nutzung beide HA-Werte im Leistungsbrand mit den Rohdaten vergleichen. Die Umrechnung der gerätespezifischen Einheit zs ist noch offen. Ein gemeinsamer Skalierungsfaktor kürzt sich im Verhältnis heraus.
 

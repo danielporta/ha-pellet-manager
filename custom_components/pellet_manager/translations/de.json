@@ -34,8 +34,18 @@
       }
     },
     "error": {
-      "sources": "Quellen, Einheiten, aktive Codes und Stufenwerte für das Modell prüfen.",
-      "stock": "Namen, Bestand und Warnschwelle prüfen und Bestand bestätigen."
+      "stock": "Namen, Bestand und Warnschwelle prüfen und Bestand bestätigen.",
+      "duplicate": "Für jedes Feld einen anderen Sensor wählen.",
+      "missing_entity": "Dieser Sensor fehlt in Home Assistant. Auswahl prüfen.",
+      "duration_unit": "Zeitgeber mit Einheit ms, s, min oder h wählen. Bei ÖkoFEN L_runtimeburner bzw. L_resttimeburner prüfen.",
+      "duration_value": "Die Zeit muss eine Zahl ab 0 sein.",
+      "invalid_modulation": "Modulation zwischen 0 und 100 mit Einheit % wählen. Bei auger kann das Feld leer bleiben.",
+      "invalid_counter": "Fortlaufenden Verbrauch ab 0 in kg, g oder t wählen.",
+      "unitless": "Sensor ohne Maßeinheit wählen.",
+      "invalid_state": "Numerischen Betriebszustand wählen, bei ÖkoFEN L_state (0–12). Weitere aktive Codes ausdrücklich angeben.",
+      "invalid_level": "Die aktuelle numerische Stufe muss in der Tabelle enthalten sein.",
+      "invalid_codes": "Ganze Zahlen mit Komma trennen. Bei ÖkoFEN zunächst nur 4 eingeben.",
+      "invalid_rates": "Jede Stufe einmal mit kg/h angeben, z. B. 1=0.36,2=0.72."
     },
     "abort": {
       "already_configured": "Bereits eingerichtet."
@@ -58,7 +68,8 @@
       }
     },
     "error": {
-      "sources": "Quellen, Einheiten, aktive Codes und Stufenwerte für das Modell prüfen."
+      "invalid_codes": "Ganze Zahlen mit Komma trennen. Bei ÖkoFEN zunächst nur 4 eingeben.",
+      "invalid_rates": "Jede Stufe einmal mit kg/h angeben, z. B. 1=0.36,2=0.72."
     }
   },
   "entity": {

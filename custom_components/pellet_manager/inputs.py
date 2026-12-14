@@ -48,31 +48,43 @@ def modulation(config, reading):
     )
 
 
-def primary(config, values):
-    model = config.get("model", "auger")
-    if model == "counter":
-        value, unit = values["counter"]
-        kg = float(value) * {"kg": 1, "t": 1000, "g": 0.001}[unit]
+def parse_input(config, key, reading):
+    """Validate one source independently of other, possibly missing readings."""
+    raw, unit = reading
+    unit = unit.strip() if unit else None
+    if key in ("feed", "pause"):
+        return seconds(raw, unit)
+    if key == "modulation":
+        return modulation(config, (raw, unit))
+    value = float(raw)
+    if not isfinite(value):
+        raise ValueError
+    if key == "counter":
+        kg = value * {"kg": 1, "t": 1000, "g": 0.001}[unit]
         if not isfinite(kg) or kg < 0:
             raise ValueError
         return kg
-    raw, unit = values["state"]
-    code = float(raw)
-    active = active_codes(config)
-    if unit or not code.is_integer() or (code not in range(13) and code not in active):
+    if unit:
         raise ValueError
+    if key == "level":
+        return level_rates(config)[value]
+    if (
+        key != "state"
+        or not value.is_integer()
+        or (value not in range(13) and value not in active_codes(config))
+    ):
+        raise ValueError
+    return value
+
+
+def primary(config, values):
+    model = config.get("model", "auger")
+    parsed = {key: parse_input(config, key, values[key]) for key in MODELS[model]}
+    if model == "counter":
+        return parsed["counter"]
+    active = parsed["state"] in active_codes(config)
     if model == "auger":
         return estimate(
-            4 if code in active else 5,
-            seconds(*values["feed"]),
-            seconds(*values["pause"]),
-            config["auger"],
+            4 if active else 5, parsed["feed"], parsed["pause"], config["auger"]
         )
-    if model == "modulation":
-        rate = modulation(config, values["modulation"])
-    else:
-        level, unit = values["level"]
-        if unit:
-            raise ValueError
-        rate = level_rates(config)[float(level)]
-    return rate if code in active else 0.0
+    return parsed["modulation" if model == "modulation" else "level"] if active else 0.0

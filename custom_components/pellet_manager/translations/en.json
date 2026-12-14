@@ -34,8 +34,18 @@
       }
     },
     "error": {
-      "sources": "Check model inputs, units, active codes and level rates.",
-      "stock": "Check name, stock and threshold and confirm stock."
+      "stock": "Check name, stock and threshold and confirm stock.",
+      "duplicate": "Choose a different sensor for each field.",
+      "missing_entity": "Sensor missing from Home Assistant. Check the selection.",
+      "duration_unit": "Select a duration in ms, s, min or h. For ÖkoFEN check L_runtimeburner or L_resttimeburner.",
+      "duration_value": "Duration must be a nonnegative number.",
+      "invalid_modulation": "Select modulation from 0 to 100 in %. Optional for auger.",
+      "invalid_counter": "Select a nonnegative cumulative reading in kg, g or t.",
+      "unitless": "Choose a sensor without a unit.",
+      "invalid_state": "Choose a numeric state such as ÖkoFEN L_state (0–12). Specify additional active codes explicitly.",
+      "invalid_level": "Include the current numeric level in the rate table.",
+      "invalid_codes": "Enter comma-separated integers. For ÖkoFEN start with 4 only.",
+      "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72."
     },
     "abort": {
       "already_configured": "Already configured."
@@ -58,7 +68,8 @@
       }
     },
     "error": {
-      "sources": "Check model inputs, units, active codes and level rates."
+      "invalid_codes": "Enter comma-separated integers. For ÖkoFEN start with 4 only.",
+      "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72."
     }
   },
   "entity": {

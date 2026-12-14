@@ -6,7 +6,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .inputs import MODELS, active_codes, modulation, primary, sources
+from .inputs import MODELS, active_codes, parse_input, primary, sources
 from .model import MAX_GAP
 from .storage import Repository
 
@@ -69,7 +69,7 @@ class Manager(DataUpdateCoordinator):
             extra, _, _ = self.read(["modulation"], now, gap)
             if extra:
                 try:
-                    rate = modulation(self.settings, extra["modulation"])
+                    rate = parse_input(self.settings, "modulation", extra["modulation"])
                     meter.comparison = (
                         rate
                         if float(values["state"][0]) in active_codes(self.settings)
