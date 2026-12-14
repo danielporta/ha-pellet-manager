@@ -1,10 +1,19 @@
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.components.sensor import SensorStateClass as State
 
 from .entity import PelletEntity
 
 # Each period is derived from the same cumulative counter.
 SENSORS = {
+    "quality": (None, None),
+    "comparison": ("kg/h", State.MEASUREMENT),
+    "calibration": ("kg/h", State.MEASUREMENT),
+    "proposal": ("kg/h", State.MEASUREMENT),
+    "last_7": ("kg", State.MEASUREMENT),
+    "last_30": ("kg", State.MEASUREMENT),
+    "average": ("kg/d", State.MEASUREMENT),
+    "days": ("d", State.MEASUREMENT),
+    "warning_days": ("d", State.MEASUREMENT),
     "rate": ("kg/h", State.MEASUREMENT),
     "total": ("kg", State.TOTAL),
     "stock": ("kg", State.MEASUREMENT),
@@ -16,7 +25,16 @@ SENSORS = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(PelletSensor(entry, key) for key in SENSORS)
+    keys = list(SENSORS)
+    if entry.runtime_data.model != "auger":
+        keys.remove("calibration")
+        keys.remove("proposal")
+    if (
+        entry.runtime_data.model != "auger"
+        or "modulation" not in entry.runtime_data.ids
+    ):
+        keys.remove("comparison")
+    async_add_entities(PelletSensor(entry, key) for key in keys)
 
 
 class PelletSensor(PelletEntity, SensorEntity):
@@ -24,6 +42,17 @@ class PelletSensor(PelletEntity, SensorEntity):
 
     def __init__(self, entry, key):
         super().__init__(entry, key)
+        if key == "quality":
+            self._attr_suggested_display_precision = None
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = [
+                "ok",
+                "missing",
+                "invalid",
+                "stale",
+                "reset",
+                "baseline",
+            ]
         self._attr_native_unit_of_measurement, self._attr_state_class = SENSORS[key]
 
     @property
@@ -32,6 +61,28 @@ class PelletSensor(PelletEntity, SensorEntity):
         meter = self.coordinator.data
         data = meter.ledger
         settings = self.coordinator.settings
+        if key == "quality":
+            return meter.quality
+        if key == "comparison":
+            return meter.comparison
+        if key == "calibration":
+            return self.coordinator.capacity
+        if key == "proposal":
+            return data.proposal
+        if key in ("last_7", "last_30"):
+            return self.coordinator.history[int(key.split("_")[1])][0]
+        if key in ("average", "days", "warning_days"):
+            total = self.coordinator.history[7][0]
+            if key == "average":
+                return total / 7 if total is not None else None
+            if not total or meter.quality != "ok":
+                return None
+            remaining = (
+                data.stock
+                if key == "days"
+                else max(0, data.stock - settings["threshold"])
+            )
+            return remaining * 7 / total
         if key == "rate":
             return meter.rate
         if key == "coverage":
@@ -48,6 +99,11 @@ class PelletSensor(PelletEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        if self.translation_key == "quality":
+            return {
+                "valid_days_7": self.coordinator.history[7][1],
+                "valid_days_30": self.coordinator.history[30][1],
+            }
         if self.translation_key == "stock":
             return {"last_transaction": self.coordinator.data.ledger.transaction}
         return None

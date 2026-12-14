@@ -1,7 +1,9 @@
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from dataclasses import asdict
+
 import pytest
+
 from custom_components.pellet_manager.model import Ledger
 
 
@@ -36,3 +38,39 @@ def test_calendar_forecast(month, day):
     assert data.history(today, 30) == (300, 30)
     data.daily.pop((today - timedelta(days=2)).date().isoformat())
     assert data.history(today, 7) == (None, 6)
+
+
+def test_migrate_v01():
+    from custom_components.pellet_manager.storage import restore
+
+    data = restore(
+        dict(stock=14, total=65, covered=72, observed=90, transaction={"kg": 14}), 6000
+    )
+    assert data.journal == [{"kg": 14}]
+    assert data.total == 65
+    assert data.reference == {}
+    assert data.daily == {}
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {},
+        {"stock": 7000},
+        {"total": float("nan")},
+        {"journal": "oops"},
+        {"covered": 100},
+        {"reference": {"time": 10}},
+    ],
+)
+def test_bad_storage(record):
+    from homeassistant.exceptions import HomeAssistantError
+    from custom_components.pellet_manager.storage import restore
+
+    with pytest.raises(HomeAssistantError):
+        restore(
+            {**dict(stock=14, total=65, covered=72, observed=90), **record}
+            if record
+            else {},
+            6000,
+        )

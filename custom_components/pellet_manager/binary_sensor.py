@@ -16,7 +16,7 @@ class PelletAlert(PelletEntity, BinarySensorEntity):
     @property
     def is_on(self):
         if self.translation_key == "invalid":
-            return self.coordinator.data.rate is None
+            return self.coordinator.data.quality != "ok"
         return (
             self.coordinator.data.ledger.stock <= self.coordinator.settings["threshold"]
         )

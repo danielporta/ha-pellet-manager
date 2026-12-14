@@ -2,6 +2,12 @@
   "config": {
     "step": {
       "user": {
+        "description": "auger benötigt Zustand, Förder- und Pausenzeit. Modulation ist als Vergleich optional. modulation benötigt Zustand und Modulation, levels Zustand und Stufe, counter nur einen Gesamtzähler. Nur relevante Felder ausfüllen.",
+        "data": {
+          "model": "Modell"
+        }
+      },
+      "setup": {
         "data": {
           "name": "Anlage",
           "state": "Betriebszustand (Zahlencode)",
@@ -12,13 +18,23 @@
           "confirm": "Ich bestätige den geschätzten Anfangsbestand",
           "threshold": "Warnschwelle (kg)",
           "auger": "Förderleistung (kg/h)",
-          "price": "Preis (EUR/t, 0 deaktiviert Kosten)"
+          "price": "Preis (EUR/t, 0 deaktiviert Kosten)",
+          "modulation": "Modulation (%)",
+          "level": "Leistungsstufe",
+          "counter": "Kumulativer Verbrauch",
+          "freshness": "Maximales Datenalter (s)",
+          "active": "Aktive Codes (kommagetrennt)",
+          "rates": "Stufe=kg/h (Komma trennt Stufen, Punkt als Dezimalzeichen)",
+          "power": "Nennleistung (kW)",
+          "heat": "Heizwert (kWh/kg)",
+          "efficiency": "Wirkungsgrad (0–1)",
+          "alpha": "Lernrate (0–1)"
         },
-        "description": "Nur Zustand 4 zählt. Die Förderleistung ist ein Schätzwert."
+        "description": "Anfangsbestand selbst schätzen. Aktive Codes und Leistungswerte vor dem Speichern prüfen."
       }
     },
     "error": {
-      "sources": "Drei verschiedene Sensoren mit numerischem Zustand 0–12 und Zeiten in ms, s, min oder h wählen.",
+      "sources": "Quellen, Einheiten, aktive Codes und Stufenwerte für das Modell prüfen.",
       "stock": "Namen, Bestand und Warnschwelle prüfen und Bestand bestätigen."
     },
     "abort": {
@@ -30,9 +46,19 @@
       "init": {
         "data": {
           "auger": "Förderleistung (kg/h)",
-          "price": "Preis (EUR/t, 0 deaktiviert Kosten)"
+          "price": "Preis (EUR/t, 0 deaktiviert Kosten)",
+          "freshness": "Maximales Datenalter (s)",
+          "active": "Aktive Codes (kommagetrennt)",
+          "rates": "Stufe=kg/h (Komma trennt Stufen, Punkt als Dezimalzeichen)",
+          "power": "Nennleistung (kW)",
+          "heat": "Heizwert (kWh/kg)",
+          "efficiency": "Wirkungsgrad (0–1)",
+          "alpha": "Lernrate (0–1)"
         }
       }
+    },
+    "error": {
+      "sources": "Quellen, Einheiten, aktive Codes und Stufenwerte für das Modell prüfen."
     }
   },
   "entity": {
@@ -69,6 +95,41 @@
       },
       "year_cost": {
         "name": "Jahreskosten"
+      },
+      "quality": {
+        "name": "Datenqualität",
+        "state": {
+          "ok": "Gültig",
+          "missing": "Fehlend",
+          "invalid": "Ungültig",
+          "stale": "Veraltet",
+          "reset": "Zähler zurückgesetzt",
+          "baseline": "Ausgangswert"
+        }
+      },
+      "comparison": {
+        "name": "Vergleichsrate Modulation"
+      },
+      "calibration": {
+        "name": "Aktuelle Förderleistung"
+      },
+      "proposal": {
+        "name": "Kalibriervorschlag"
+      },
+      "last_7": {
+        "name": "Verbrauch letzte 7 Tage"
+      },
+      "last_30": {
+        "name": "Verbrauch letzte 30 Tage"
+      },
+      "average": {
+        "name": "Tagesmittel letzte 7 Tage"
+      },
+      "days": {
+        "name": "Geschätzte Reichweite"
+      },
+      "warning_days": {
+        "name": "Zeit bis zur Warnschwelle"
       }
     },
     "binary_sensor": {
@@ -102,6 +163,39 @@
         },
         "kg": {
           "name": "Menge"
+        },
+        "price": {
+          "name": "Lieferpreis (EUR/t)"
+        }
+      }
+    },
+    "measure_stock": {
+      "name": "Referenzbestand messen",
+      "description": "Setzt Bestand und beginnt ein neues Messintervall.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage"
+        },
+        "kg": {
+          "name": "Menge"
+        }
+      }
+    },
+    "apply_calibration": {
+      "name": "Kalibrierung übernehmen",
+      "description": "Übernimmt den aktuellen Vorschlag für zukünftige Schätzungen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage"
+        }
+      }
+    },
+    "get_history": {
+      "name": "Journal abrufen",
+      "description": "Liefert die gespeicherten Buchungen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage"
         }
       }
     }

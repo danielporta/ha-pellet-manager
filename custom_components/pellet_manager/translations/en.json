@@ -2,6 +2,12 @@
   "config": {
     "step": {
       "user": {
+        "description": "auger uses state, feed and pause with optional modulation comparison. modulation uses state and modulation, levels uses state and level, counter only a cumulative mass sensor. Fill relevant fields only.",
+        "data": {
+          "model": "Model"
+        }
+      },
+      "setup": {
         "data": {
           "name": "Installation",
           "state": "Operating state (numeric code)",
@@ -12,13 +18,23 @@
           "confirm": "I confirm the estimated initial stock",
           "threshold": "Low stock threshold (kg)",
           "auger": "Auger capacity (kg/h)",
-          "price": "Price (EUR/t, 0 disables costs)"
+          "price": "Price (EUR/t, 0 disables costs)",
+          "modulation": "Modulation (%)",
+          "level": "Power level",
+          "counter": "Cumulative consumption",
+          "freshness": "Maximum data age (s)",
+          "active": "Active codes (comma-separated)",
+          "rates": "Level=kg/h (comma-separated, decimal point)",
+          "power": "Rated power (kW)",
+          "heat": "Heating value (kWh/kg)",
+          "efficiency": "Efficiency (0–1)",
+          "alpha": "Learning rate (0–1)"
         },
-        "description": "Only state 4 counts. Auger capacity is an estimate."
+        "description": "Estimate initial stock and verify active codes and rates before saving."
       }
     },
     "error": {
-      "sources": "Select three distinct sensors with state 0–12 and durations in ms, s, min or h.",
+      "sources": "Check model inputs, units, active codes and level rates.",
       "stock": "Check name, stock and threshold and confirm stock."
     },
     "abort": {
@@ -30,9 +46,19 @@
       "init": {
         "data": {
           "auger": "Auger capacity (kg/h)",
-          "price": "Price (EUR/t, 0 disables costs)"
+          "price": "Price (EUR/t, 0 disables costs)",
+          "freshness": "Maximum data age (s)",
+          "active": "Active codes (comma-separated)",
+          "rates": "Level=kg/h (comma-separated, decimal point)",
+          "power": "Rated power (kW)",
+          "heat": "Heating value (kWh/kg)",
+          "efficiency": "Efficiency (0–1)",
+          "alpha": "Learning rate (0–1)"
         }
       }
+    },
+    "error": {
+      "sources": "Check model inputs, units, active codes and level rates."
     }
   },
   "entity": {
@@ -69,6 +95,41 @@
       },
       "year_cost": {
         "name": "Yearly cost"
+      },
+      "quality": {
+        "name": "Data quality",
+        "state": {
+          "ok": "Valid",
+          "missing": "Missing",
+          "invalid": "Invalid",
+          "stale": "Stale",
+          "reset": "Counter reset",
+          "baseline": "Baseline"
+        }
+      },
+      "comparison": {
+        "name": "Modulation comparison rate"
+      },
+      "calibration": {
+        "name": "Current auger capacity"
+      },
+      "proposal": {
+        "name": "Calibration proposal"
+      },
+      "last_7": {
+        "name": "Consumption last 7 days"
+      },
+      "last_30": {
+        "name": "Consumption last 30 days"
+      },
+      "average": {
+        "name": "Daily average last 7 days"
+      },
+      "days": {
+        "name": "Estimated remaining days"
+      },
+      "warning_days": {
+        "name": "Time to low stock"
       }
     },
     "binary_sensor": {
@@ -102,6 +163,39 @@
         },
         "kg": {
           "name": "Quantity"
+        },
+        "price": {
+          "name": "Delivery price (EUR/t)"
+        }
+      }
+    },
+    "measure_stock": {
+      "name": "Measure stock",
+      "description": "Set stock and start a measurement window.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation"
+        },
+        "kg": {
+          "name": "Quantity"
+        }
+      }
+    },
+    "apply_calibration": {
+      "name": "Apply calibration",
+      "description": "Apply the current proposal to future estimates.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation"
+        }
+      }
+    },
+    "get_history": {
+      "name": "Get history",
+      "description": "Return recorded transactions.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation"
         }
       }
     }

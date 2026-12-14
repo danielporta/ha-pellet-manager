@@ -23,6 +23,15 @@ async def run(path):
         label_registry,
     )
 
+    if hasattr(device_registry, "async_setup"):
+        from homeassistant.helpers import frame, entity, translation
+
+        frame.async_setup(hass)
+        entity.async_setup(hass)
+        translation.async_setup(hass)
+        device_registry.async_setup(hass)
+    hass.config_entries = config_entries.ConfigEntries(hass, {})
+    await hass.config_entries.async_initialize()
     for registry in (
         floor_registry,
         area_registry,
@@ -31,8 +40,6 @@ async def run(path):
         entity_registry,
     ):
         await registry.async_get(hass).async_load()
-    hass.config_entries = config_entries.ConfigEntries(hass, {})
-    await hass.config_entries.async_initialize()
     await setup.async_setup_component(hass, "persistent_notification", {})
     entries = []
     for prefix in ("a", "b"):
@@ -50,11 +57,15 @@ async def run(path):
             hass.states.async_set(
                 data[key], value, {} if key == "state" else {"unit_of_measurement": "s"}
             )
+        if prefix == "b":
+            data["modulation"] = "sensor.b_modulation"
+            hass.states.async_set(data["modulation"], 50, {"unit_of_measurement": "%"})
         result = await hass.config_entries.flow.async_init(
             "pellet_manager", context={"source": "user"}
         )
         await hass.async_block_till_done()
         flow_id = result["flow_id"]
+        await hass.config_entries.flow.async_configure(flow_id, {"model": "auger"})
         invalid = await hass.config_entries.flow.async_configure(
             flow_id, {**data, "confirm": False}
         )
@@ -71,10 +82,22 @@ async def run(path):
         entries.append(entry)
     first, second = entries
     assert len(hass.states.async_entity_ids("binary_sensor")) == 4
-    assert len(hass.states.async_entity_ids("sensor")) == 28
+    assert len(hass.states.async_entity_ids("sensor")) == 46
+    assert second.runtime_data.data.comparison == pytest.approx(2.314815)
+    hass.states.async_set("sensor.b_modulation", "unknown")
+    await hass.async_block_till_done()
+    assert second.runtime_data.data.comparison is None
+    assert second.runtime_data.data.quality == "ok"
+    hass.states.async_set("sensor.a_feed", 3, {"unit_of_measurement": "s"})
+    await hass.async_block_till_done()
+    assert first.runtime_data.data.rate == 7.5
+    hass.states.async_set("sensor.a_pause", 3000, {"unit_of_measurement": "ms"})
+    await hass.async_block_till_done()
+    assert first.runtime_data.data.rate == 5
     hass.states.async_set("sensor.a_feed", "unavailable")
     await hass.async_block_till_done()
     assert first.runtime_data.data.rate is None
+    assert first.runtime_data.data.quality == "missing"
     assert second.runtime_data.data.rate == 5
     options = await hass.config_entries.options.async_init(second.entry_id)
     await hass.config_entries.options.async_configure(
@@ -103,6 +126,68 @@ async def run(path):
     assert await hass.config_entries.async_reload(first.entry_id)
     assert first.runtime_data.data.ledger.stock == 42
     assert second.runtime_data.data.ledger.stock <= 10
+    await hass.services.async_call(
+        "pellet_manager",
+        "add_delivery",
+        {**payload, "kg": 10, "price": 300},
+        blocking=True,
+    )
+    journal = await hass.services.async_call(
+        "pellet_manager",
+        "get_history",
+        {"config_entry_id": first.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    assert journal["transactions"][-1]["after"] == 52
+    assert journal["transactions"][-1]["price"] == 300
+    await hass.services.async_call(
+        "pellet_manager", "measure_stock", payload, blocking=True
+    )
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "pellet_manager",
+            "apply_calibration",
+            {"config_entry_id": first.entry_id},
+            blocking=True,
+        )
+    for model, value, unit in (
+        ("modulation", 50, "%"),
+        ("levels", 3, None),
+        ("counter", 100, "kg"),
+    ):
+        key = "level" if model == "levels" else model
+        source = "sensor.test_" + key
+        hass.states.async_set(
+            source, value, {"unit_of_measurement": unit} if unit else {}
+        )
+        flow = await hass.config_entries.flow.async_init(
+            "pellet_manager", context={"source": "user"}
+        )
+        await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"model": model}
+        )
+        user_data = dict(
+            name=model, stock=100, capacity=6000, threshold=400, confirm=True
+        )
+        user_data[key] = source
+        if model != "counter":
+            user_data["state"] = "sensor.b_state"
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], user_data
+        )
+        await hass.async_block_till_done()
+        extra = result["result"]
+        entries.append(extra)
+        assert extra.state.value == "loaded"
+        if model == "counter":
+            hass.states.async_set(source, 102, {"unit_of_measurement": "kg"})
+            await hass.async_block_till_done()
+            assert extra.runtime_data.data.ledger.stock == 98
+        else:
+            assert extra.runtime_data.data.rate == pytest.approx(
+                1.08 if model == "levels" else 2.314815
+            )
     detached = second.runtime_data
     for entry in entries:
         assert await hass.config_entries.async_unload(entry.entry_id)

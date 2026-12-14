@@ -30,3 +30,41 @@ add_delivery:
           step: any
           mode: box
           unit_of_measurement: kg
+    price:
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 1000000
+          step: any
+          unit_of_measurement: EUR/t
+measure_stock:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pellet_manager
+    kg:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          step: any
+          mode: box
+          unit_of_measurement: kg
+apply_calibration:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pellet_manager
+get_history:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pellet_manager
