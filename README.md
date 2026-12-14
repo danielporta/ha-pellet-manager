@@ -106,7 +106,7 @@ LITELLM_LOCAL_MODEL_COST_MAP=True .venv/bin/python -m pytest -q
 .venv/bin/ruff check custom_components tests
 ```
 
-Vor Veröffentlichung GitHub-Adresse und Codeowner im Manifest bestätigen, Beschreibung und Themen im Repository setzen und die CI-Prüfungen [HACS](https://www.hacs.xyz/docs/publish/integration/) und Hassfest kontrollieren. Lizenzvorschlag ist MIT. Eine Freigabe steht aus.
+Repository auf GitHub unter [danielporta/ha-pellet-manager](https://github.com/danielporta/ha-pellet-manager). Vor einem Release Beschreibung und Themen im Repository prüfen und die CI-Prüfungen [HACS](https://www.hacs.xyz/docs/publish/integration/) und Hassfest kontrollieren. Lizenzvorschlag ist MIT. Eine Freigabe steht aus.
 
 ## Credits und technische Vorbilder
 

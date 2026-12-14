@@ -1,11 +1,11 @@
 {
   "domain": "pellet_manager",
   "name": "Pellet Manager",
-  "codeowners": ["@dapo01"],
+  "codeowners": ["@danielporta"],
   "config_flow": true,
-  "documentation": "https://github.com/dapo01/ha-pellet-manager",
+  "documentation": "https://github.com/danielporta/ha-pellet-manager",
   "integration_type": "helper",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/dapo01/ha-pellet-manager/issues",
+  "issue_tracker": "https://github.com/danielporta/ha-pellet-manager/issues",
   "version": "1.0.0"
 }
