@@ -10,7 +10,7 @@
       "setup": {
         "data": {
           "name": "Anlage",
-          "state": "Betriebszustand (Zahlencode)",
+          "state": "Betriebszustand (Code oder deutscher ÖkoFEN-Text)",
           "feed": "Förderzeit",
           "pause": "Pausenzeit",
           "capacity": "Lagerkapazität (kg)",
@@ -28,7 +28,8 @@
           "power": "Nennleistung (kW)",
           "heat": "Heizwert (kWh/kg)",
           "efficiency": "Wirkungsgrad (0–1)",
-          "alpha": "Lernrate (0–1)"
+          "alpha": "Lernrate (0–1)",
+          "bitmask": "ÖkoFEN-Bitmaske (nur wenn 16 für Leistungsbrand steht)"
         },
         "description": "Anfangsbestand selbst schätzen. Aktive Codes und Leistungswerte vor dem Speichern prüfen."
       }
@@ -42,7 +43,7 @@
       "invalid_modulation": "Modulation zwischen 0 und 100 mit Einheit % wählen. Bei auger kann das Feld leer bleiben.",
       "invalid_counter": "Fortlaufenden Verbrauch ab 0 in kg, g oder t wählen.",
       "unitless": "Sensor ohne Maßeinheit wählen.",
-      "invalid_state": "Numerischen Betriebszustand wählen, bei ÖkoFEN L_state (0–12). Weitere aktive Codes ausdrücklich angeben.",
+      "invalid_state": "Zustand nicht eindeutig. L_state und L_statetext des Kessels vergleichen. Bei Leistungsbrand mit Wert 16 die Bitmaske aktivieren. Aktiver Code bleibt 4.",
       "invalid_level": "Die aktuelle numerische Stufe muss in der Tabelle enthalten sein.",
       "invalid_codes": "Ganze Zahlen mit Komma trennen. Bei ÖkoFEN zunächst nur 4 eingeben.",
       "invalid_rates": "Jede Stufe einmal mit kg/h angeben, z. B. 1=0.36,2=0.72."
@@ -63,7 +64,8 @@
           "power": "Nennleistung (kW)",
           "heat": "Heizwert (kWh/kg)",
           "efficiency": "Wirkungsgrad (0–1)",
-          "alpha": "Lernrate (0–1)"
+          "alpha": "Lernrate (0–1)",
+          "bitmask": "ÖkoFEN-Bitmaske (nur wenn 16 für Leistungsbrand steht)"
         }
       }
     },

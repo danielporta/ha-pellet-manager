@@ -1,6 +1,6 @@
 # Pellet Manager
 
-Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.1** wurde mit synthetischen Daten unter Home Assistant Core 2025.12.5 und 2026.12.2 getestet. Die Validierung am Referenzkessel steht aus.
+Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.2** wurde mit synthetischen Daten unter Home Assistant Core 2025.12.5 und 2026.12.2 getestet. Die Validierung am Referenzkessel steht aus.
 
 ## Installation
 
@@ -23,13 +23,17 @@ Beim Zählermodell ist die Rate ein rückblickender Mittelwert zwischen Änderun
 
 | Feld | Bedeutung |
 | --- | --- |
-| Betriebszustand | Einheitloser numerischer Code 0 bis 12, etwa L_state |
+| Betriebszustand | Einheitloser Kesselzustand aus L_state oder deutscher Text aus L_statetext |
 | Förderzeit | Laufzeit der Schnecke pro Zyklus, etwa L_runtimeburner |
 | Pausenzeit | Pause pro Zyklus, etwa L_resttimeburner |
 | Kapazität und Warnschwelle | Vorschläge 6000 und 400 kg. Die Warnung gilt einschließlich der Schwelle. |
 | Anfangsbestand | Selbst schätzen und ausdrücklich bestätigen. Die Lagerkapazität ist kein Füllstand. |
 | Förderleistung | Geschätzter Durchsatz bei ununterbrochener Förderung in kg/h |
 | Preis | EUR pro Tonne. Bei 0 bleiben die Kosten unbekannt. |
+
+Ab 1.0.2 die Kodierung anhand gleichzeitig gemeldeter Kesselwerte prüfen. Für `L_state = 4` bei Leistungsbrand oder `5` bei Nachlauf die Option „ÖkoFEN-Bitmaske“ ausgeschaltet lassen. Steht `16` für Leistungsbrand oder `32` für Nachlauf, die Option einschalten. Die Bitmaske muss genau einen Zustand in den Bits 0 bis 12 enthalten. Höhere Flags werden ignoriert. In beiden Fällen bleibt der aktive Code `4`. Der Wert 4 allein ist mehrdeutig, denn in einer Bitmaske bedeutet er Zündung.
+
+Alternativ werden eindeutige deutsche Kesseltexte wie `Leistungsbrand`, `Nachlauf` und `Aus` bei ausgeschalteter Bitmaske unterstützt. Unbekannte Texte und mehrdeutige Kombinationen sind ungültig. Die Formate orientieren sich an der [Diagnoselogik der ÖkoFEN-Integration](https://github.com/dominikamann/oekofen-pellematic-compact/blob/main/custom_components/oekofen_pellematic_compact/diagnosis.py).
 
 Bei der Einrichtung von `auger` als aktive Codes zunächst nur `4` eingeben. Die Vergleichsmodulation kann leer bleiben. Vorübergehend unbekannte oder nicht verfügbare Sensorwerte verhindern die Einrichtung ab 1.0.1 nicht. Fehlende Einheiten bei solchen Werten werden erst beim nächsten verfügbaren Messwert geprüft. Bei Zustand 4 und zweimal 0 s bleibt die Rate unbekannt. Im Nachlauf (5) sind zweimal 0 s gültig.
 

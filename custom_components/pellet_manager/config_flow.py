@@ -27,6 +27,7 @@ def tuning(values, initial=False):
         schema[vol.Required("auger", default=values.get("auger", 9.42))] = POSITIVE
         schema[vol.Optional("alpha", default=values.get("alpha", 0.15))] = FRACTION
     if model != "counter":
+        schema[vol.Optional("bitmask", default=values.get("bitmask", False))] = bool
         schema[vol.Optional("active", default=values.get("active", "4"))] = str
     if model == "levels":
         schema[

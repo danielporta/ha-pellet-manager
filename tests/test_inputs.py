@@ -65,3 +65,46 @@ def test_season():
     assert m.ledger.total == pytest.approx(4320)
     assert m.ledger.stock == pytest.approx(1680)
     assert m.ledger.covered == 180 * 86400
+
+
+@pytest.mark.parametrize(
+    "raw,mask,expected",
+    [
+        ("4", False, 5),
+        ("4", True, 0),
+        ("16", True, 5),
+        ("32", True, 0),
+        ("268435472", True, 5),
+        (" Nachlauf ", False, 0),
+        ("LEISTUNGSBRAND", False, 5),
+        ("Zündung", False, 0),
+        ("Störung", False, 0),
+        ("Aus", False, 0),
+    ],
+)
+def test_state_encoding(raw, mask, expected):
+    config = dict(auger=10, bitmask=mask)
+    assert (
+        primary(config, dict(state=(raw, None), feed=(1, "s"), pause=(1, "s")))
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    "raw,mask",
+    [
+        ("Leistungsbrand Störung", False),
+        ("16", False),
+        ("nicht aktiv", False),
+        (0, True),
+        (48, True),
+        (2048 + 16, True),
+        (2**28, True),
+    ],
+)
+def test_ambiguous_state(raw, mask):
+    with pytest.raises(ValueError):
+        primary(
+            dict(auger=10, bitmask=mask),
+            dict(state=(raw, None), feed=(1, "s"), pause=(1, "s")),
+        )

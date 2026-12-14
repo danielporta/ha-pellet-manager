@@ -10,7 +10,7 @@
       "setup": {
         "data": {
           "name": "Installation",
-          "state": "Operating state (numeric code)",
+          "state": "Operating state (code or German ÖkoFEN text)",
           "feed": "Feed duration",
           "pause": "Pause duration",
           "capacity": "Capacity (kg)",
@@ -28,7 +28,8 @@
           "power": "Rated power (kW)",
           "heat": "Heating value (kWh/kg)",
           "efficiency": "Efficiency (0–1)",
-          "alpha": "Learning rate (0–1)"
+          "alpha": "Learning rate (0–1)",
+          "bitmask": "ÖkoFEN bitmask (only if 16 means full burn)"
         },
         "description": "Estimate initial stock and verify active codes and rates before saving."
       }
@@ -42,7 +43,7 @@
       "invalid_modulation": "Select modulation from 0 to 100 in %. Optional for auger.",
       "invalid_counter": "Select a nonnegative cumulative reading in kg, g or t.",
       "unitless": "Choose a sensor without a unit.",
-      "invalid_state": "Choose a numeric state such as ÖkoFEN L_state (0–12). Specify additional active codes explicitly.",
+      "invalid_state": "Ambiguous state. Compare boiler L_state and L_statetext. Enable bitmask if full burn is 16. Keep active code 4.",
       "invalid_level": "Include the current numeric level in the rate table.",
       "invalid_codes": "Enter comma-separated integers. For ÖkoFEN start with 4 only.",
       "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72."
@@ -63,7 +64,8 @@
           "power": "Rated power (kW)",
           "heat": "Heating value (kWh/kg)",
           "efficiency": "Efficiency (0–1)",
-          "alpha": "Learning rate (0–1)"
+          "alpha": "Learning rate (0–1)",
+          "bitmask": "ÖkoFEN bitmask (only if 16 means full burn)"
         }
       }
     },

@@ -72,7 +72,8 @@ class Manager(DataUpdateCoordinator):
                     rate = parse_input(self.settings, "modulation", extra["modulation"])
                     meter.comparison = (
                         rate
-                        if float(values["state"][0]) in active_codes(self.settings)
+                        if parse_input(self.settings, "state", values["state"])
+                        in active_codes(self.settings)
                         else 0
                     )
                 except (ValueError, TypeError):
@@ -97,7 +98,7 @@ class Manager(DataUpdateCoordinator):
             )
         if any(
             settings.get(k, d) != self.settings.get(k, d)
-            for k, d in (("auger", 9.42), ("active", "4"))
+            for k, d in (("auger", 9.42), ("active", "4"), ("bitmask", False))
         ):
             ledger.reference = {}
             ledger.proposal = None

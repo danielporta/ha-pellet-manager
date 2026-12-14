@@ -85,7 +85,12 @@ async def run(path):
         hass.states.async_set(data["pause"], 0, {"unit_of_measurement": "s"})
         if prefix == "b":
             hass.states.async_set(data["modulation"], "unavailable")
-            hass.states.async_set(data["state"], 5)
+            hass.states.async_set(data["state"], "Nachlauf")
+        else:
+            hass.states.async_set(data["state"], 16)
+            invalid = await hass.config_entries.flow.async_configure(flow_id, data)
+            assert invalid["errors"] == {"state": "invalid_state"}
+            data["bitmask"] = True
         result = await hass.config_entries.flow.async_configure(flow_id, data)
         await hass.async_block_till_done()
         entry = result["result"]
@@ -100,7 +105,7 @@ async def run(path):
         assert meter.ledger.total == 0
         hass.states.async_set(data["feed"], 1, {"unit_of_measurement": "s"})
         hass.states.async_set(data["pause"], 1, {"unit_of_measurement": "s"})
-        hass.states.async_set(data["state"], 4)
+        hass.states.async_set(data["state"], 16 if prefix == "a" else "Leistungsbrand")
         await hass.async_block_till_done()
         assert meter.rate == 5
         entries.append(entry)
@@ -108,6 +113,7 @@ async def run(path):
     assert len(hass.states.async_entity_ids("binary_sensor")) == 4
     assert len(hass.states.async_entity_ids("sensor")) == 46
     assert second.runtime_data.data.comparison == pytest.approx(2.314815)
+    hass.states.async_set("sensor.b_state", 4)
     hass.states.async_set("sensor.b_modulation", "unknown")
     await hass.async_block_till_done()
     assert second.runtime_data.data.comparison is None

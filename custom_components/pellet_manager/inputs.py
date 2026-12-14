@@ -26,6 +26,45 @@ def active_codes(config):
     return codes
 
 
+STATE_NAMES = {
+    "dauerlauf": 0,
+    "start": 1,
+    "zündung": 2,
+    "zuendung": 2,
+    "softstart": 3,
+    "leistungsbrand": 4,
+    "nachlauf": 5,
+    "aus": 6,
+    "saugen": 7,
+    "aschewarnung": 8,
+    "pelletswarnung": 9,
+    "pell switch": 10,
+    "störung": 11,
+    "stoerung": 11,
+    "einmessen": 12,
+}
+
+
+def state_code(config, raw):
+    """A raw 4 is ambiguous. Only decode bits when explicitly configured."""
+    text = " ".join(str(raw).casefold().split())
+    if not config.get("bitmask") and text in STATE_NAMES:
+        return STATE_NAMES[text]
+    number = float(text)
+    if not number.is_integer() or not 0 <= number <= 4294967295:
+        raise ValueError
+    code = int(number)
+    if config.get("bitmask"):
+        # Exactly one known operating state, ignoring additional high flags.
+        bits = code & ((1 << 13) - 1)
+        if bits.bit_count() != 1:
+            raise ValueError
+        return bits.bit_length() - 1
+    if code not in range(13) and code not in active_codes(config):
+        raise ValueError
+    return code
+
+
 def level_rates(config):
     rates = {}
     for pair in config.get("rates", "").split(","):
@@ -56,6 +95,8 @@ def parse_input(config, key, reading):
         return seconds(raw, unit)
     if key == "modulation":
         return modulation(config, (raw, unit))
+    if key == "state" and not unit:
+        return state_code(config, raw)
     value = float(raw)
     if not isfinite(value):
         raise ValueError
@@ -68,13 +109,7 @@ def parse_input(config, key, reading):
         raise ValueError
     if key == "level":
         return level_rates(config)[value]
-    if (
-        key != "state"
-        or not value.is_integer()
-        or (value not in range(13) and value not in active_codes(config))
-    ):
-        raise ValueError
-    return value
+    raise ValueError
 
 
 def primary(config, values):
