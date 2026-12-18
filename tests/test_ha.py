@@ -223,6 +223,12 @@ async def run(path):
     hass.states.async_set("sensor.a_pause", 0, {"unit_of_measurement": "s"})
     hass.states.async_set("sensor.a_state", 99)
     await hass.async_block_till_done()
+    assert first.runtime_data.data.quality == "ok"
+    options = await hass.config_entries.options.async_init(first.entry_id)
+    await hass.config_entries.options.async_configure(
+        options["flow_id"], {"inactive": ""}
+    )
+    await hass.async_block_till_done()
     assert first.runtime_data.data.quality == "invalid"
     options = await hass.config_entries.options.async_init(first.entry_id)
     invalid = await hass.config_entries.options.async_configure(

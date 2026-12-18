@@ -4,6 +4,14 @@ from math import isfinite
 
 from .model import estimate, seconds
 
+# Entity ID endings of the ÖkoFEN Pellematic integration, used only as suggestions.
+SUGGESTED_SUFFIXES = {
+    "state": "_l_state",
+    "feed": "_l_runtimeburner",
+    "pause": "_l_resttimeburner",
+    "modulation": "_l_modulation",
+}
+
 MODELS = {
     "auger": ("state", "feed", "pause"),
     "modulation": ("state", "modulation"),
@@ -26,11 +34,19 @@ def active_codes(config):
     return codes
 
 
+# Observed at an ÖkoFEN Pellematic: L_state 99 while L_statetext reads "Aus".
+DEFAULT_INACTIVE = "99"
+
+
 def inactive_codes(config):
     """Raw codes the user has confirmed mean no consumption, e.g. 99 for off."""
-    text = config.get("inactive", "").strip()
+    active = active_codes(config)
+    if "inactive" not in config:
+        # Older entries without the option: never turn an active code inactive.
+        return {int(DEFAULT_INACTIVE)} - active
+    text = config["inactive"].strip()
     codes = {int(v.strip()) for v in text.split(",")} if text else set()
-    if any(n < 0 or n > 4294967295 for n in codes) or codes & active_codes(config):
+    if any(n < 0 or n > 4294967295 for n in codes) or codes & active:
         raise ValueError
     return codes
 

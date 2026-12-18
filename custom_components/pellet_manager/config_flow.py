@@ -8,7 +8,9 @@ from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
 from . import DOMAIN
 from .inputs import (
+    DEFAULT_INACTIVE,
     MODELS,
+    SUGGESTED_SUFFIXES,
     active_codes,
     inactive_codes,
     level_rates,
@@ -38,7 +40,9 @@ def tuning(values, initial=False):
     if model != "counter":
         schema[vol.Optional("bitmask", default=values.get("bitmask", False))] = bool
         schema[vol.Optional("active", default=values.get("active", "4"))] = str
-        schema[vol.Optional("inactive", default=values.get("inactive", ""))] = str
+        schema[
+            vol.Optional("inactive", default=values.get("inactive", DEFAULT_INACTIVE))
+        ] = str
     if model == "levels":
         schema[
             vol.Optional(
@@ -54,6 +58,18 @@ def tuning(values, initial=False):
                 FRACTION if key == "efficiency" else POSITIVE
             )
     return schema
+
+
+def suggested_sources(hass, model):
+    """Prefill sources whose entity ID ending identifies exactly one sensor."""
+    ids = hass.states.async_entity_ids("sensor")
+    found = {}
+    for key in MODELS[model]:
+        suffix = SUGGESTED_SUFFIXES.get(key)
+        matches = [i for i in ids if suffix and i.endswith(suffix)]
+        if len(matches) == 1:
+            found[key] = matches[0]
+    return found
 
 
 def settings_errors(config):
@@ -169,7 +185,9 @@ class PelletFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="setup",
-            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            data_schema=self.add_suggested_values_to_schema(
+                schema, user_input or suggested_sources(self.hass, self.model)
+            ),
             errors=errors,
         )
 

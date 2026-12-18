@@ -1,7 +1,9 @@
 """Synthetic readings and time series only."""
 
 import pytest
+from custom_components.pellet_manager.config_flow import suggested_sources
 from custom_components.pellet_manager.inputs import (
+    inactive_codes,
     level_rates,
     modulation,
     primary,
@@ -133,11 +135,47 @@ def test_ambiguous_state(raw, mask):
 
 def test_inactive_codes():
     values = dict(state=("99", None), feed=(0, "s"), pause=(0, "s"))
+    assert primary(dict(auger=10), values) == 0
+    assert inactive_codes(dict(active="4,99")) == set()
     with pytest.raises(ValueError):
-        primary(dict(auger=10), values)
+        primary(dict(auger=10, inactive=""), values)
     assert primary(dict(auger=10, inactive="99"), values) == 0
     assert primary(dict(auger=10, inactive=" 99, 100 "), values) == 0
     assert primary(dict(auger=10, inactive="99", bitmask=True), values) == 0
     for inactive in ("4", "x", "-1", "99,"):
         with pytest.raises(ValueError):
             primary(dict(auger=10, inactive=inactive), values)
+
+
+def test_suggested_sources():
+    class States:
+        def __init__(self, ids):
+            self.ids = ids
+
+        def async_entity_ids(self, domain):
+            return self.ids
+
+    class Hass:
+        def __init__(self, ids):
+            self.states = States(ids)
+
+    one = [
+        "sensor.boiler_pellematic_1_l_state",
+        "sensor.boiler_pellematic_1_l_statetext",
+        "sensor.boiler_pellematic_1_l_runtimeburner",
+        "sensor.boiler_pellematic_1_l_resttimeburner",
+        "sensor.boiler_pellematic_1_l_modulation",
+    ]
+    assert suggested_sources(Hass(one), "auger") == {
+        "state": one[0],
+        "feed": one[2],
+        "pause": one[3],
+    }
+    assert suggested_sources(Hass(one), "modulation") == {
+        "state": one[0],
+        "modulation": one[4],
+    }
+    # Two boilers: no guess for the ambiguous state.
+    two = one + ["sensor.boiler_pellematic_2_l_state"]
+    assert "state" not in suggested_sources(Hass(two), "auger")
+    assert suggested_sources(Hass(one), "counter") == {}
