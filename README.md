@@ -1,6 +1,6 @@
 # Pellet Manager
 
-Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.5** wurde lokal mit synthetischen Daten unter Home Assistant Core 2025.12.5 getestet. Die CI prüft zusätzlich Core 2026.12.2. Die Validierung am Referenzkessel steht aus.
+Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.6** wurde lokal mit synthetischen Daten unter Home Assistant Core 2025.12.5 getestet. Die CI prüft zusätzlich Core 2026.12.2. Die Validierung am Referenzkessel steht aus.
 
 ## Installation
 
@@ -96,7 +96,7 @@ Die exponentielle Glättung verwendet `neu = bisher × (1 + Lernrate × (tatsäc
 
 Vor dem Upgrade ein HA-Backup anlegen und die Integrationsdateien bei erhaltenem Konfigurationseintrag aktualisieren. Bestehende Einträge verwenden weiterhin `auger`. Bestand, Zähler, Perioden und manuelle Einstellungen bleiben erhalten. Die neue Tageshistorie beginnt beim Upgrade. Ein Downgrade erfordert das zugehörige Backup. Bei beschädigter Speicherdatei den Speicherstand aus einem Backup wiederherstellen. Die Fehlermeldung nennt den Dateipfad. Wer bewusst neu beginnen will, entfernt die Datei samt ihren `.corrupt.*`-Kopien.
 
-Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Reguläre Änderungen werden bis zu 60 Sekunden gebündelt. Bei einem Absturz kann das letzte Speicherintervall fehlen. Nach einem Neustart beginnt die Zeitmessung neu. Löschen des Eintrags entfernt dessen gespeicherten Stand. Für eine Neuinstallation oder ein Update daher nur die Integrationsdateien ersetzen und den Eintrag behalten. Quellsensoren und Lagerkapazität lassen sich nur durch Neuanlage ändern.
+Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Reguläre Änderungen werden bis zu 60 Sekunden gebündelt. Ab 1.0.6 geben die Sensoren gerundete Zustände aus, Mengen auf 0,1 kg, Prozentwerte auf 0,1 %, Raten auf 0,01 kg/h und Kosten auf 0,01 EUR. Dadurch schreibt der HA-Recorder nur bei sichtbaren Änderungen einen neuen Eintrag. Gerechnet und gespeichert wird weiterhin ungerundet. Bei einem Absturz kann das letzte Speicherintervall fehlen. Nach einem Neustart beginnt die Zeitmessung neu. Löschen des Eintrags entfernt dessen gespeicherten Stand. Für eine Neuinstallation oder ein Update daher nur die Integrationsdateien ersetzen und den Eintrag behalten. Quellsensoren und Lagerkapazität lassen sich nur durch Neuanlage ändern.
 
 [Dashboard-Beispiel](dashboard.yaml) als manuelle Karte einfügen und alle IDs anhand der erzeugten Entitäten ersetzen. Es werden ausschließlich eingebaute Karten verwendet. Die Statistik-Karten am Ende zeigen Tages- und Monatsverbrauch sowie den Bestand über lange Zeiträume. Sie lesen die dauerhaft gespeicherten Stundenstatistiken von HA und sind daher nicht auf die Aufbewahrungsdauer des Rohverlaufs begrenzt. Die Werte beginnen mit der Installation; ältere Zeiträume bleiben leer.
 

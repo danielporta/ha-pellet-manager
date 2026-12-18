@@ -24,6 +24,27 @@ SENSORS = {
 }
 
 
+# Rounded states keep the recorder from storing a row for every 30 s update.
+# Calculations and persisted totals stay unrounded.
+DIGITS = {
+    "comparison": 2,
+    "calibration": 3,
+    "proposal": 3,
+    "last_7": 1,
+    "last_30": 1,
+    "average": 1,
+    "days": 1,
+    "warning_days": 1,
+    "rate": 2,
+    "total": 1,
+    "stock": 1,
+    "percent": 1,
+    "coverage": 1,
+    **{key: 1 for key in ("day", "month", "year")},
+    **{key + "_cost": 2 for key in ("day", "month", "year")},
+}
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     keys = list(SENSORS)
     if entry.runtime_data.model != "auger":
@@ -38,12 +59,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class PelletSensor(PelletEntity, SensorEntity):
-    _attr_suggested_display_precision = 2
-
     def __init__(self, entry, key):
         super().__init__(entry, key)
+        self._attr_suggested_display_precision = DIGITS.get(key)
         if key == "quality":
-            self._attr_suggested_display_precision = None
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = [
                 "ok",
@@ -57,6 +76,13 @@ class PelletSensor(PelletEntity, SensorEntity):
 
     @property
     def native_value(self):
+        value = self.raw_value()
+        digits = DIGITS.get(self.translation_key)
+        if digits is None or value is None:
+            return value
+        return round(value, digits)
+
+    def raw_value(self):
         key = self.translation_key
         meter = self.coordinator.data
         data = meter.ledger

@@ -144,6 +144,12 @@ async def run(path):
         return float(hass.states.get(entity_id).state)
 
     assert read("rate") == 6
+    # States are rounded for the recorder; the ledger keeps full precision.
+    ledger_b = second.runtime_data.data.ledger
+    ledger_b.total += 0.123456
+    second.runtime_data.async_update_listeners()
+    await hass.async_block_till_done()
+    assert read("total") == round(ledger_b.total, 1) != ledger_b.total
     assert read("day_cost") == pytest.approx(read("day") * 0.4)
     payload = dict(config_entry_id=first.entry_id, kg=42)
     await hass.services.async_call(
