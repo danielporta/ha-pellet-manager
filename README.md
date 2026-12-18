@@ -1,6 +1,6 @@
 # Pellet Manager
 
-Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.3** wurde lokal mit synthetischen Daten unter Home Assistant Core 2025.12.5 getestet. Die CI prüft zusätzlich Core 2026.12.2. Die Validierung am Referenzkessel steht aus.
+Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.4** wurde lokal mit synthetischen Daten unter Home Assistant Core 2025.12.5 getestet. Die CI prüft zusätzlich Core 2026.12.2. Die Validierung am Referenzkessel steht aus.
 
 ## Installation
 
@@ -42,6 +42,8 @@ Zeiten benötigen ms, s, min oder h. Vor der Nutzung beide HA-Werte im Leistungs
 ## Schätzung und Grenzen
 
 Standardmäßig zählt nur Zustand 4 (Leistungsbrand). Unter „Konfigurieren“ können geprüfte aktive Codes kommagetrennt angegeben werden. Codes außerhalb 0–12 werden nur akzeptiert, wenn sie ausdrücklich als aktiv ausgewählt wurden. Für alle übrigen bekannten Codes gilt bei gültigen Eingaben 0 kg/h. Dadurch können Zündung und Softstart fehlen. Dauerlauf (0) ist noch zu prüfen. Unbekannte Codes, negative oder fehlende Zeiten sowie eine Zyklusdauer von null im Leistungsbrand führen zu einer unbekannten Rate.
+
+Ab 1.0.4 können zusätzliche Codes unter „Inaktive Codes“ ausdrücklich als Stillstand mit 0 kg/h markiert werden. An der Referenzanlage meldet `L_state` im Zustand „Aus“ den Wert `99`, während `L_statetext` „Aus“ zeigt. Einen Code nur eintragen, wenn der gleichzeitig gemeldete Text oder das Kesseldisplay den Stillstand bestätigt. Ein Code darf nicht zugleich aktiv sein. Die Codes gelten für den Rohwert, auch bei eingeschalteter Bitmaske. Das Feld ist standardmäßig leer, unbekannte Codes bleiben also eine Lücke.
 
 ```text
 Rate [kg/h] = Förderleistung × Förderzeit / (Förderzeit + Pausenzeit)

@@ -129,3 +129,15 @@ def test_ambiguous_state(raw, mask):
             dict(auger=10, bitmask=mask),
             dict(state=(raw, None), feed=(1, "s"), pause=(1, "s")),
         )
+
+
+def test_inactive_codes():
+    values = dict(state=("99", None), feed=(0, "s"), pause=(0, "s"))
+    with pytest.raises(ValueError):
+        primary(dict(auger=10), values)
+    assert primary(dict(auger=10, inactive="99"), values) == 0
+    assert primary(dict(auger=10, inactive=" 99, 100 "), values) == 0
+    assert primary(dict(auger=10, inactive="99", bitmask=True), values) == 0
+    for inactive in ("4", "x", "-1", "99,"):
+        with pytest.raises(ValueError):
+            primary(dict(auger=10, inactive=inactive), values)

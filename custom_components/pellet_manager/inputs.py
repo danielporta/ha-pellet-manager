@@ -26,6 +26,15 @@ def active_codes(config):
     return codes
 
 
+def inactive_codes(config):
+    """Raw codes the user has confirmed mean no consumption, e.g. 99 for off."""
+    text = config.get("inactive", "").strip()
+    codes = {int(v.strip()) for v in text.split(",")} if text else set()
+    if any(n < 0 or n > 4294967295 for n in codes) or codes & active_codes(config):
+        raise ValueError
+    return codes
+
+
 STATE_NAMES = {
     "dauerlauf": 0,
     "start": 1,
@@ -57,6 +66,8 @@ def state_code(config, raw):
     if not number.is_integer() or not 0 <= number <= 4294967295:
         raise ValueError
     code = int(number)
+    if code in inactive_codes(config):
+        return code
     if config.get("bitmask"):
         # Exactly one known operating state, ignoring additional high flags.
         bits = code & ((1 << 13) - 1)

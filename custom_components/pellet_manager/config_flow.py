@@ -7,7 +7,14 @@ from homeassistant.core import callback
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
 from . import DOMAIN
-from .inputs import MODELS, active_codes, level_rates, parse_input, sources
+from .inputs import (
+    MODELS,
+    active_codes,
+    inactive_codes,
+    level_rates,
+    parse_input,
+    sources,
+)
 from .model import UNITS
 
 SENSOR = EntitySelector(EntitySelectorConfig(domain="sensor"))
@@ -31,6 +38,7 @@ def tuning(values, initial=False):
     if model != "counter":
         schema[vol.Optional("bitmask", default=values.get("bitmask", False))] = bool
         schema[vol.Optional("active", default=values.get("active", "4"))] = str
+        schema[vol.Optional("inactive", default=values.get("inactive", ""))] = str
     if model == "levels":
         schema[
             vol.Optional(
@@ -55,6 +63,11 @@ def settings_errors(config):
             active_codes(config)
         except ValueError:
             errors["active"] = "invalid_codes"
+        else:
+            try:
+                inactive_codes(config)
+            except ValueError:
+                errors["inactive"] = "invalid_inactive"
     if config.get("model") == "levels":
         try:
             level_rates(config)

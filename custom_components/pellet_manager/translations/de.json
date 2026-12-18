@@ -24,6 +24,7 @@
           "counter": "Kumulativer Verbrauch",
           "freshness": "Maximales Datenalter (s)",
           "active": "Aktive Codes (kommagetrennt)",
+          "inactive": "Inaktive Codes (kommagetrennt, zählen als 0 kg/h, z. B. 99)",
           "rates": "Stufe=kg/h (Komma trennt Stufen, Punkt als Dezimalzeichen)",
           "power": "Nennleistung (kW)",
           "heat": "Heizwert (kWh/kg)",
@@ -46,7 +47,8 @@
       "invalid_state": "Zustand nicht eindeutig. L_state und L_statetext des Kessels vergleichen. Bei Leistungsbrand mit Wert 16 die Bitmaske aktivieren. Aktiver Code bleibt 4.",
       "invalid_level": "Die aktuelle numerische Stufe muss in der Tabelle enthalten sein.",
       "invalid_codes": "Ganze Zahlen mit Komma trennen. Bei ÖkoFEN zunächst nur 4 eingeben.",
-      "invalid_rates": "Jede Stufe einmal mit kg/h angeben, z. B. 1=0.36,2=0.72."
+      "invalid_rates": "Jede Stufe einmal mit kg/h angeben, z. B. 1=0.36,2=0.72.",
+      "invalid_inactive": "Ganze Zahlen mit Komma trennen. Ein Code darf nicht zugleich aktiv sein."
     },
     "abort": {
       "already_configured": "Bereits eingerichtet."
@@ -61,6 +63,7 @@
           "price": "Preis (EUR/t, 0 deaktiviert Kosten)",
           "freshness": "Maximales Datenalter (s)",
           "active": "Aktive Codes (kommagetrennt)",
+          "inactive": "Inaktive Codes (kommagetrennt, zählen als 0 kg/h, z. B. 99)",
           "rates": "Stufe=kg/h (Komma trennt Stufen, Punkt als Dezimalzeichen)",
           "power": "Nennleistung (kW)",
           "heat": "Heizwert (kWh/kg)",
@@ -73,7 +76,8 @@
     "error": {
       "invalid_codes": "Ganze Zahlen mit Komma trennen. Bei ÖkoFEN zunächst nur 4 eingeben.",
       "invalid_rates": "Jede Stufe einmal mit kg/h angeben, z. B. 1=0.36,2=0.72.",
-      "threshold": "Die Warnschwelle darf die Lagerkapazität nicht überschreiten."
+      "threshold": "Die Warnschwelle darf die Lagerkapazität nicht überschreiten.",
+      "invalid_inactive": "Ganze Zahlen mit Komma trennen. Ein Code darf nicht zugleich aktiv sein."
     }
   },
   "entity": {

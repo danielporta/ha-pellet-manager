@@ -218,6 +218,24 @@ async def run(path):
         "binary_sensor", "pellet_manager", f"{first.entry_id}_low"
     )
     assert hass.states.get(low).state == "on"
+    # A confirmed off code such as 99 counts as zero instead of a gap.
+    hass.states.async_set("sensor.a_feed", 0, {"unit_of_measurement": "s"})
+    hass.states.async_set("sensor.a_pause", 0, {"unit_of_measurement": "s"})
+    hass.states.async_set("sensor.a_state", 99)
+    await hass.async_block_till_done()
+    assert first.runtime_data.data.quality == "invalid"
+    options = await hass.config_entries.options.async_init(first.entry_id)
+    invalid = await hass.config_entries.options.async_configure(
+        options["flow_id"], {"inactive": "4"}
+    )
+    assert invalid["errors"] == {"inactive": "invalid_inactive"}
+    await hass.config_entries.options.async_configure(
+        options["flow_id"], {"inactive": "99"}
+    )
+    await hass.async_block_till_done()
+    assert first.runtime_data.data.quality == "ok"
+    assert first.runtime_data.data.rate == 0
+    assert first.runtime_data.data.ledger.calibrated == pytest.approx(10.24)
     for model, value, unit in (
         ("modulation", 50, "%"),
         ("levels", 3, None),

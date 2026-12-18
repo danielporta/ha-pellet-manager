@@ -24,6 +24,7 @@
           "counter": "Cumulative consumption",
           "freshness": "Maximum data age (s)",
           "active": "Active codes (comma-separated)",
+          "inactive": "Inactive codes (comma-separated, count as 0 kg/h, e.g. 99)",
           "rates": "Level=kg/h (comma-separated, decimal point)",
           "power": "Rated power (kW)",
           "heat": "Heating value (kWh/kg)",
@@ -46,7 +47,8 @@
       "invalid_state": "Ambiguous state. Compare boiler L_state and L_statetext. Enable bitmask if full burn is 16. Keep active code 4.",
       "invalid_level": "Include the current numeric level in the rate table.",
       "invalid_codes": "Enter comma-separated integers. For ÖkoFEN start with 4 only.",
-      "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72."
+      "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72.",
+      "invalid_inactive": "Enter comma-separated integers. A code must not also be active."
     },
     "abort": {
       "already_configured": "Already configured."
@@ -61,6 +63,7 @@
           "price": "Price (EUR/t, 0 disables costs)",
           "freshness": "Maximum data age (s)",
           "active": "Active codes (comma-separated)",
+          "inactive": "Inactive codes (comma-separated, count as 0 kg/h, e.g. 99)",
           "rates": "Level=kg/h (comma-separated, decimal point)",
           "power": "Rated power (kW)",
           "heat": "Heating value (kWh/kg)",
@@ -73,7 +76,8 @@
     "error": {
       "invalid_codes": "Enter comma-separated integers. For ÖkoFEN start with 4 only.",
       "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72.",
-      "threshold": "The threshold must not exceed the storage capacity."
+      "threshold": "The threshold must not exceed the storage capacity.",
+      "invalid_inactive": "Enter comma-separated integers. A code must not also be active."
     }
   },
   "entity": {
