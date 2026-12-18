@@ -98,7 +98,7 @@ Vor dem Upgrade ein HA-Backup anlegen und die Integrationsdateien bei erhaltenem
 
 Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Reguläre Änderungen werden bis zu 60 Sekunden gebündelt. Bei einem Absturz kann das letzte Speicherintervall fehlen. Nach einem Neustart beginnt die Zeitmessung neu. Löschen des Eintrags entfernt dessen gespeicherten Stand. Für eine Neuinstallation oder ein Update daher nur die Integrationsdateien ersetzen und den Eintrag behalten. Quellsensoren und Lagerkapazität lassen sich nur durch Neuanlage ändern.
 
-[Dashboard-Beispiel](dashboard.yaml) als manuelle Karte einfügen und alle IDs anhand der erzeugten Entitäten ersetzen. Es werden ausschließlich eingebaute Karten verwendet.
+[Dashboard-Beispiel](dashboard.yaml) als manuelle Karte einfügen und alle IDs anhand der erzeugten Entitäten ersetzen. Es werden ausschließlich eingebaute Karten verwendet. Die Statistik-Karten am Ende zeigen Tages- und Monatsverbrauch sowie den Bestand über lange Zeiträume. Sie lesen die dauerhaft gespeicherten Stundenstatistiken von HA und sind daher nicht auf die Aufbewahrungsdauer des Rohverlaufs begrenzt. Die Werte beginnen mit der Installation; ältere Zeiträume bleiben leer.
 
 ## Prüfung an der Referenzanlage
 

@@ -27,3 +27,37 @@ cards:
       - sensor.pellet_manager_tagesmittel_letzte_7_tage
       - sensor.pellet_manager_geschatzte_reichweite
       - sensor.pellet_manager_zeit_bis_zur_warnschwelle
+  # Langzeitverlauf aus den HA-Statistiken. Die Stundenwerte bleiben dauerhaft
+  # erhalten, unabhängig von der Aufbewahrung des Rohverlaufs (Standard 10 Tage).
+  # Der Verbrauch wird als Änderung des Gesamtverbrauchs je Zeitraum gezeigt,
+  # weil Tages- und Monatsverbrauch regelmäßig zurückgesetzt werden.
+  - type: statistics-graph
+    title: Pelletverbrauch pro Tag
+    entities:
+      - entity: sensor.pellet_manager_geschatzter_gesamtverbrauch
+        name: Verbrauch
+    stat_types:
+      - change
+    chart_type: bar
+    period: day
+    days_to_show: 90
+  - type: statistics-graph
+    title: Pelletverbrauch pro Monat
+    entities:
+      - entity: sensor.pellet_manager_geschatzter_gesamtverbrauch
+        name: Verbrauch
+    stat_types:
+      - change
+    chart_type: bar
+    period: month
+    days_to_show: 365
+  - type: statistics-graph
+    title: Geschätzter Bestand
+    entities:
+      - entity: sensor.pellet_manager_geschatzter_bestand
+        name: Bestand
+    stat_types:
+      - mean
+    chart_type: line
+    period: day
+    days_to_show: 365
