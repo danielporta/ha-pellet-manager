@@ -80,7 +80,8 @@ class Repository:
             has_corrupt_copy, self.store.path
         ):
             raise HomeAssistantError(
-                "Unreadable Pellet Manager storage. Restore a backup before loading."
+                f"Unreadable Pellet Manager storage {self.store.path}. Restore a "
+                "backup, or remove the file and its .corrupt copies to start over."
             )
         self.data = Ledger(initial) if saved is None else restore(saved, self.limit)
         return self.data

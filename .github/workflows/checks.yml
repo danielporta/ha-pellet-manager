@@ -8,8 +8,6 @@ jobs:
       matrix:
         python: ["3.13", "3.14"]
     runs-on: ubuntu-latest
-    env:
-      LITELLM_LOCAL_MODEL_COST_MAP: "True"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

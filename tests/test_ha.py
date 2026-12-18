@@ -201,6 +201,23 @@ async def run(path):
     assert await hass.config_entries.async_reload(first.entry_id)
     assert first.runtime_data.capacity == pytest.approx(10.24)
     assert first.runtime_data.data.ledger.total == ledger.total
+    # Options show the calibrated rate and keep it unless it is edited.
+    options = await hass.config_entries.options.async_init(first.entry_id)
+    assert options["data_schema"]({})["auger"] == pytest.approx(10.24)
+    invalid = await hass.config_entries.options.async_configure(
+        options["flow_id"], {"threshold": 101}
+    )
+    assert invalid["errors"] == {"threshold": "threshold"}
+    await hass.config_entries.options.async_configure(
+        options["flow_id"], {"threshold": 50, "price": 100}
+    )
+    await hass.async_block_till_done()
+    assert first.runtime_data.data.ledger.calibrated == pytest.approx(10.24)
+    assert first.runtime_data.settings["threshold"] == 50
+    low = er.async_get(hass).async_get_entity_id(
+        "binary_sensor", "pellet_manager", f"{first.entry_id}_low"
+    )
+    assert hass.states.get(low).state == "on"
     for model, value, unit in (
         ("modulation", 50, "%"),
         ("levels", 3, None),
@@ -238,6 +255,14 @@ async def run(path):
             assert extra.runtime_data.data.rate == pytest.approx(
                 1.08 if model == "levels" else 2.314815
             )
+        await hass.services.async_call(
+            "pellet_manager",
+            "measure_stock",
+            {"config_entry_id": extra.entry_id, "kg": 50},
+            blocking=True,
+        )
+        assert extra.runtime_data.data.ledger.stock == 50
+        assert extra.runtime_data.data.ledger.transaction["action"] == "measure_stock"
     detached = second.runtime_data
     for entry in entries:
         assert await hass.config_entries.async_unload(entry.entry_id)

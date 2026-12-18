@@ -56,6 +56,7 @@
     "step": {
       "init": {
         "data": {
+          "threshold": "Low stock threshold (kg)",
           "auger": "Auger capacity (kg/h)",
           "price": "Price (EUR/t, 0 disables costs)",
           "freshness": "Maximum data age (s)",
@@ -71,7 +72,8 @@
     },
     "error": {
       "invalid_codes": "Enter comma-separated integers. For ÖkoFEN start with 4 only.",
-      "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72."
+      "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72.",
+      "threshold": "The threshold must not exceed the storage capacity."
     }
   },
   "entity": {
@@ -184,7 +186,7 @@
     },
     "measure_stock": {
       "name": "Measure stock",
-      "description": "Set stock and start a measurement window.",
+      "description": "Set measured stock. With the auger model this also starts a new calibration window.",
       "fields": {
         "config_entry_id": {
           "name": "Installation"

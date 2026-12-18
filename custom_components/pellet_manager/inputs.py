@@ -29,7 +29,6 @@ def active_codes(config):
 STATE_NAMES = {
     "dauerlauf": 0,
     "start": 1,
-    "zündung": 2,
     "zuendung": 2,
     "softstart": 3,
     "leistungsbrand": 4,
@@ -38,18 +37,22 @@ STATE_NAMES = {
     "saugen": 7,
     "aschewarnung": 8,
     "pelletswarnung": 9,
-    "pell switch": 10,
-    "störung": 11,
+    "pelletwarnung": 9,
+    "pellswitch": 10,
     "stoerung": 11,
     "einmessen": 12,
 }
+SPELLING = str.maketrans(
+    {"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", " ": None, "-": None}
+)
 
 
 def state_code(config, raw):
     """A raw 4 is ambiguous. Only decode bits when explicitly configured."""
-    text = " ".join(str(raw).casefold().split())
-    if not config.get("bitmask") and text in STATE_NAMES:
-        return STATE_NAMES[text]
+    text = str(raw).strip().casefold()
+    name = text.translate(SPELLING)
+    if not config.get("bitmask") and name in STATE_NAMES:
+        return STATE_NAMES[name]
     number = float(text)
     if not number.is_integer() or not 0 <= number <= 4294967295:
         raise ValueError

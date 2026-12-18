@@ -2,6 +2,7 @@
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
@@ -13,6 +14,7 @@ SENSOR = EntitySelector(EntitySelectorConfig(domain="sensor"))
 POSITIVE = vol.All(vol.Coerce(float), vol.Range(min=0.0001, max=1e6))
 PRICE = vol.All(vol.Coerce(float), vol.Range(min=0, max=1e6))
 FRACTION = vol.All(vol.Coerce(float), vol.Range(min=0.001, max=1))
+THRESHOLD = vol.All(vol.Coerce(float), vol.Range(min=0, max=1e6))
 
 
 def tuning(values, initial=False):
@@ -163,15 +165,29 @@ class Options(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         entry = self.config_entry
         values = {**entry.data, **entry.options}
-        errors = settings_errors({**values, **user_input}) if user_input else {}
-        if user_input is not None and not errors:
-            return self.async_create_entry(
-                title="", data={**entry.options, **user_input}
-            )
+        if (
+            values.get("model", "auger") == "auger"
+            and entry.state is ConfigEntryState.LOADED
+        ):
+            # Show the rate in use, including an applied calibration.
+            values["auger"] = entry.runtime_data.capacity
+        errors = {}
+        if user_input is not None:
+            errors = settings_errors({**values, **user_input})
+            if user_input["threshold"] > entry.data["capacity"]:
+                errors["threshold"] = "threshold"
+            if not errors:
+                return self.async_create_entry(
+                    title="", data={**entry.options, **user_input}
+                )
+        schema = {
+            vol.Required("threshold", default=values["threshold"]): THRESHOLD,
+            **tuning(values),
+        }
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(tuning(values)), user_input
+                vol.Schema(schema), user_input
             ),
             errors=errors,
         )

@@ -1,7 +1,12 @@
 """Synthetic readings and time series only."""
 
 import pytest
-from custom_components.pellet_manager.inputs import primary, modulation, level_rates
+from custom_components.pellet_manager.inputs import (
+    level_rates,
+    modulation,
+    primary,
+    state_code,
+)
 from custom_components.pellet_manager.model import Ledger, Meter
 
 
@@ -88,6 +93,22 @@ def test_state_encoding(raw, mask, expected):
         primary(config, dict(state=(raw, None), feed=(1, "s"), pause=(1, "s")))
         == expected
     )
+
+
+@pytest.mark.parametrize(
+    "raw,code",
+    [
+        ("Zuendung", 2),
+        ("Pelletwarnung", 9),
+        ("Pelletswarnung", 9),
+        ("Pell Switch", 10),
+        ("Pell-Switch", 10),
+        ("STOERUNG", 11),
+        ("Leistungs brand", 4),
+    ],
+)
+def test_state_spelling(raw, code):
+    assert state_code({}, raw) == code
 
 
 @pytest.mark.parametrize(

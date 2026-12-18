@@ -1,6 +1,6 @@
 # Pellet Manager
 
-Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.2** wurde mit synthetischen Daten unter Home Assistant Core 2025.12.5 und 2026.12.2 getestet. Die Validierung am Referenzkessel steht aus.
+Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.3** wurde lokal mit synthetischen Daten unter Home Assistant Core 2025.12.5 getestet. Die CI prüft zusätzlich Core 2026.12.2. Die Validierung am Referenzkessel steht aus.
 
 ## Installation
 
@@ -26,14 +26,14 @@ Beim Zählermodell ist die Rate ein rückblickender Mittelwert zwischen Änderun
 | Betriebszustand | Einheitloser Kesselzustand aus L_state oder deutscher Text aus L_statetext |
 | Förderzeit | Laufzeit der Schnecke pro Zyklus, etwa L_runtimeburner |
 | Pausenzeit | Pause pro Zyklus, etwa L_resttimeburner |
-| Kapazität und Warnschwelle | Vorschläge 6000 und 400 kg. Die Warnung gilt einschließlich der Schwelle. |
+| Kapazität und Warnschwelle | Vorschläge 6000 und 400 kg. Die Warnung gilt einschließlich der Schwelle. Die Warnschwelle lässt sich später unter „Konfigurieren“ ändern, die Kapazität nicht. |
 | Anfangsbestand | Selbst schätzen und ausdrücklich bestätigen. Die Lagerkapazität ist kein Füllstand. |
 | Förderleistung | Geschätzter Durchsatz bei ununterbrochener Förderung in kg/h |
 | Preis | EUR pro Tonne. Bei 0 bleiben die Kosten unbekannt. |
 
 Ab 1.0.2 die Kodierung anhand gleichzeitig gemeldeter Kesselwerte prüfen. Für `L_state = 4` bei Leistungsbrand oder `5` bei Nachlauf die Option „ÖkoFEN-Bitmaske“ ausgeschaltet lassen. Steht `16` für Leistungsbrand oder `32` für Nachlauf, die Option einschalten. Die Bitmaske muss genau einen Zustand in den Bits 0 bis 12 enthalten. Höhere Flags werden ignoriert. In beiden Fällen bleibt der aktive Code `4`. Der Wert 4 allein ist mehrdeutig, denn in einer Bitmaske bedeutet er Zündung.
 
-Alternativ werden eindeutige deutsche Kesseltexte wie `Leistungsbrand`, `Nachlauf` und `Aus` bei ausgeschalteter Bitmaske unterstützt. Unbekannte Texte und mehrdeutige Kombinationen sind ungültig. Die Formate orientieren sich an der [Diagnoselogik der ÖkoFEN-Integration](https://github.com/dominikamann/oekofen-pellematic-compact/blob/main/custom_components/oekofen_pellematic_compact/diagnosis.py).
+Alternativ werden eindeutige deutsche Kesseltexte wie `Leistungsbrand`, `Nachlauf` und `Aus` bei ausgeschalteter Bitmaske unterstützt. Groß- und Kleinschreibung, Leerzeichen, Bindestriche und Umschreibungen wie `ue` für `ü` spielen ab 1.0.3 keine Rolle, `Pelletwarnung` und `Pelletswarnung` gelten beide. Unbekannte Texte und mehrdeutige Kombinationen sind ungültig. Die Formate orientieren sich an der [Diagnoselogik der ÖkoFEN-Integration](https://github.com/dominikamann/oekofen-pellematic-compact/blob/main/custom_components/oekofen_pellematic_compact/diagnosis.py).
 
 Bei der Einrichtung von `auger` als aktive Codes zunächst nur `4` eingeben. Die Vergleichsmodulation kann leer bleiben. Vorübergehend unbekannte oder nicht verfügbare Sensorwerte verhindern die Einrichtung ab 1.0.1 nicht. Fehlende Einheiten bei solchen Werten werden erst beim nächsten verfügbaren Messwert geprüft. Bei Zustand 4 und zweimal 0 s bleibt die Rate unbekannt. Im Nachlauf (5) sind zweimal 0 s gültig.
 
@@ -79,18 +79,20 @@ Mit `pellet_manager.get_history` und `config_entry_id` als einzigem Feld liefert
 
 ### Kalibrierung der Schnecke
 
+`measure_stock` steht ab 1.0.3 für alle Modelle zur Verfügung und setzt dort den gemessenen Bestand. Ein Kalibriervorschlag entsteht nur beim Modell `auger`.
+
 1. Einen verlässlich bestimmten Bestand in kg mit `pellet_manager.measure_stock` erfassen. Diese Aktion setzt den Bestand und startet ein Messintervall. Die Felder heißen `config_entry_id` und `kg`.
 2. Alle Lieferungen über `add_delivery` buchen. Eine gewöhnliche Korrektur mit `set_stock` beendet die Messreihe und verwirft den Vorschlag.
 3. Den nächsten verlässlichen Bestand wieder mit `measure_stock` erfassen. Der tatsächliche Verbrauch ergibt sich aus Anfangsbestand plus Lieferungen minus Endbestand.
-4. Den Sensor „Kalibriervorschlag“ und die Bilanz im Journal prüfen. `pellet_manager.apply_calibration` mit der Eintrags-ID übernimmt den Vorschlag ab sofort. Der Sensor „Aktuelle Förderleistung“ zeigt den wirksamen Wert. Ein geänderter manueller Wert in den Optionen ersetzt die gelernte Förderleistung. Nach der Übernahme eine neue Referenzmessung beginnen.
+4. Den Sensor „Kalibriervorschlag“ und die Bilanz im Journal prüfen. `pellet_manager.apply_calibration` mit der Eintrags-ID übernimmt den Vorschlag ab sofort. Der Sensor „Aktuelle Förderleistung“ zeigt den wirksamen Wert. Die Optionen zeigen ab 1.0.3 die wirksame Förderleistung. Bleibt der Wert unverändert, bleibt die Kalibrierung erhalten. Ein geänderter Wert ersetzt die gelernte Förderleistung. Nach der Übernahme eine neue Referenzmessung beginnen.
 
 Die exponentielle Glättung verwendet `neu = bisher × (1 + Lernrate × (tatsächlich / geschätzt − 1))`. Voreingestellt sind 0,15. Ein Vorschlag setzt mindestens 24 Stunden, 50 kg geschätzten Verbrauch, 95 % Abdeckung der verstrichenen Zeit und ein Verhältnis zwischen 0,5 und 2 voraus. Das sind vorsichtige Softwarevorgaben ohne Messnachweis für diese Anlage. Eine ungenaue Füllstandsschätzung oder ein Lieferschein allein reicht als Referenz nicht aus.
 
 ## Speicherung und Upgrade von 0.1.0
 
-Vor dem Upgrade ein HA-Backup anlegen und die Integrationsdateien bei erhaltenem Konfigurationseintrag aktualisieren. Bestehende Einträge verwenden weiterhin `auger`. Bestand, Zähler, Perioden und manuelle Einstellungen bleiben erhalten. Die neue Tageshistorie beginnt beim Upgrade. Ein Downgrade erfordert das zugehörige Backup. Bei beschädigter Speicherdatei den Speicherstand aus einem Backup wiederherstellen.
+Vor dem Upgrade ein HA-Backup anlegen und die Integrationsdateien bei erhaltenem Konfigurationseintrag aktualisieren. Bestehende Einträge verwenden weiterhin `auger`. Bestand, Zähler, Perioden und manuelle Einstellungen bleiben erhalten. Die neue Tageshistorie beginnt beim Upgrade. Ein Downgrade erfordert das zugehörige Backup. Bei beschädigter Speicherdatei den Speicherstand aus einem Backup wiederherstellen. Die Fehlermeldung nennt den Dateipfad. Wer bewusst neu beginnen will, entfernt die Datei samt ihren `.corrupt.*`-Kopien.
 
-Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Reguläre Änderungen werden bis zu 60 Sekunden gebündelt. Bei einem Absturz kann das letzte Speicherintervall fehlen. Nach einem Neustart beginnt die Zeitmessung neu. Löschen des Eintrags entfernt dessen gespeicherten Stand.
+Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Reguläre Änderungen werden bis zu 60 Sekunden gebündelt. Bei einem Absturz kann das letzte Speicherintervall fehlen. Nach einem Neustart beginnt die Zeitmessung neu. Löschen des Eintrags entfernt dessen gespeicherten Stand. Für eine Neuinstallation oder ein Update daher nur die Integrationsdateien ersetzen und den Eintrag behalten. Quellsensoren und Lagerkapazität lassen sich nur durch Neuanlage ändern.
 
 [Dashboard-Beispiel](dashboard.yaml) als manuelle Karte einfügen und alle IDs anhand der erzeugten Entitäten ersetzen. Es werden ausschließlich eingebaute Karten verwendet.
 
@@ -108,7 +110,7 @@ Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Regulä
 ```sh
 python3.13 -m venv .venv
 .venv/bin/python -m pip install -r requirements-test.txt
-LITELLM_LOCAL_MODEL_COST_MAP=True .venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q
 .venv/bin/ruff check custom_components tests
 ```
 

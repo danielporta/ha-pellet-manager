@@ -39,20 +39,19 @@ async def async_setup(hass, config):
         manager.refresh_inputs()
         now = manager.meter.last
         try:
-            if call.service in ("measure_stock", "apply_calibration"):
+            if call.service == "apply_calibration":
                 if manager.model != "auger":
                     raise ServiceValidationError("Calibration requires the auger model")
-                if call.service == "measure_stock":
-                    ledger.measure(
-                        call.data["kg"],
-                        entry.data["capacity"],
-                        now,
-                        manager.capacity,
-                        manager.settings.get("alpha", 0.15),
-                    )
-                else:
-                    ledger.apply(now, manager.capacity)
-                    manager.refresh_inputs()
+                ledger.apply(now, manager.capacity)
+                manager.refresh_inputs()
+            elif call.service == "measure_stock" and manager.model == "auger":
+                ledger.measure(
+                    call.data["kg"],
+                    entry.data["capacity"],
+                    now,
+                    manager.capacity,
+                    manager.settings.get("alpha", 0.15),
+                )
             else:
                 ledger.adjust(
                     call.service,

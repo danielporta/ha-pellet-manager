@@ -1,6 +1,7 @@
 """HA source events and calendar updates."""
 
 import logging
+from math import isclose
 
 from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -89,16 +90,21 @@ class Manager(DataUpdateCoordinator):
     async def options_changed(self, hass, entry):
         settings = {**entry.data, **entry.options}
         ledger = self.meter.ledger
-        if settings.get("auger") != self.settings.get("auger"):
+        # The options form shows the rate in use, so an unchanged value keeps
+        # an applied calibration and only a real edit replaces it.
+        manual = self.model == "auger" and not isclose(
+            settings.get("auger", 9.42), self.capacity, rel_tol=1e-6
+        )
+        if manual:
             ledger.calibrated = None
             ledger.record(
                 "manual_calibration",
                 dt_util.utcnow().timestamp(),
                 after=settings["auger"],
             )
-        if any(
+        if manual or any(
             settings.get(k, d) != self.settings.get(k, d)
-            for k, d in (("auger", 9.42), ("active", "4"), ("bitmask", False))
+            for k, d in (("active", "4"), ("bitmask", False))
         ):
             ledger.reference = {}
             ledger.proposal = None
