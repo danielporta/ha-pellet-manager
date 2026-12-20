@@ -10,6 +10,7 @@ from homeassistant.util import dt as dt_util
 from .inputs import MODELS, active_codes, parse_input, primary, sources
 from .model import MAX_GAP
 from .storage import Repository
+from .suction import TOLERANCE, Limits, is_scheduled, parse_times
 
 
 def local(timestamp):
@@ -26,6 +27,14 @@ class Manager(DataUpdateCoordinator):
         self.model = self.settings.get("model", "auger")
         self.ids = {key: entry.data[key] for key in sources(self.settings)}
         self.history = {}
+        self.watch_suction = self.model != "counter" and bool(
+            self.settings.get("suction")
+        )
+        self.suction = None
+        self.code = None
+
+    def clock(self):
+        return dt_util.utcnow().timestamp()
 
     @property
     def capacity(self):
@@ -47,7 +56,7 @@ class Manager(DataUpdateCoordinator):
 
     @callback
     def refresh_inputs(self, event=None):
-        now = dt_util.utcnow().timestamp()
+        now = self.clock()
         gap = self.settings.get("freshness", MAX_GAP)
         meter = self.meter
         ledger = meter.ledger
@@ -65,6 +74,15 @@ class Manager(DataUpdateCoordinator):
             meter.native(now, reading, expires, gap)
         else:
             meter.sample(now, reading, expires, gap)
+        self.track_state(values, ledger.covered - covered)
+        if self.suction is not None:
+            self.suction.sample(
+                now,
+                self.suction_code(now),
+                self.mark,
+                self.limits(),
+                self.scheduled,
+            )
         meter.comparison = None
         if self.model == "auger" and "modulation" in self.ids and reading is not None:
             extra, _, _ = self.read(["modulation"], now, gap)
@@ -86,6 +104,65 @@ class Manager(DataUpdateCoordinator):
         self.history = {n: ledger.history(today, n) for n in (7, 30)}
         self.repo.schedule()
         self.async_set_updated_data(meter)
+
+    def track_state(self, values, covered):
+        """Charge covered time to the code whose rate Meter.sample just used."""
+        if self.suction is not None and covered > 0 and self.code is not None:
+            self.suction.account(self.code, covered, active_codes(self.settings))
+        self.code = None
+        if self.meter.rate is not None and "state" in values:
+            try:
+                self.code = parse_input(self.settings, "state", values["state"])
+            except (KeyError, ValueError, TypeError, OverflowError):
+                pass
+
+    def limits(self):
+        s = self.settings
+        return Limits(
+            int(s.get("suction_code", 7)),
+            s.get("suction_min", 30),
+            s.get("suction_max", 1800),
+        )
+
+    def scheduled(self, now):
+        stamp = local(now)
+        midnight = stamp.replace(hour=0, minute=0, second=0, microsecond=0)
+        try:
+            times = parse_times(self.settings.get("suction_times", ""))
+        except ValueError:
+            times = []
+        return is_scheduled((stamp - midnight).total_seconds(), times)
+
+    def suction_code(self, now):
+        """The state alone, so that feed or pause glitches never hide a refill."""
+        values, _, quality = self.read(["state"], now, TOLERANCE)
+        if quality != "ok":
+            return None
+        try:
+            return parse_input(self.settings, "state", values["state"])
+        except (KeyError, ValueError, TypeError, OverflowError):
+            return None
+
+    def fingerprint(self):
+        s = self.settings
+        return [
+            self.capacity,
+            self.model,
+            s.get("active", "4"),
+            s.get("inactive"),
+            s.get("bitmask", False),
+        ]
+
+    def mark(self):
+        ledger, log = self.meter.ledger, self.suction
+        return dict(
+            time=self.meter.last,
+            total=ledger.total,
+            covered=ledger.covered,
+            active_s=log.active_s,
+            startup_s=log.startup_s,
+            key=self.fingerprint(),
+        )
 
     async def options_changed(self, hass, entry):
         settings = {**entry.data, **entry.options}
@@ -111,3 +188,8 @@ class Manager(DataUpdateCoordinator):
         self.settings = settings
         self.refresh_inputs()
         await self.repo.save()
+        if self.model != "counter" and bool(settings.get("suction")) != (
+            self.watch_suction
+        ):
+            # Suction entities and storage are only set up on a fresh start.
+            hass.config_entries.async_schedule_reload(entry.entry_id)

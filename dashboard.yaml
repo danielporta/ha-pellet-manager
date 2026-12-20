@@ -27,6 +27,13 @@ cards:
       - sensor.pellet_manager_tagesmittel_letzte_7_tage
       - sensor.pellet_manager_geschatzte_reichweite
       - sensor.pellet_manager_zeit_bis_zur_warnschwelle
+  # Nur mit eingeschalteter Saugerkennung (ab 1.1.0), sonst diese Karte entfernen.
+  - type: entities
+    title: Saugsystem (Diagnose)
+    entities:
+      - binary_sensor.pellet_manager_saugen_aktiv
+      - sensor.pellet_manager_befullungen_zwischenbehalter
+      - sensor.pellet_manager_geschatzter_verbrauch_je_behalterfullung
   # Langzeitverlauf aus den HA-Statistiken. Die Stundenwerte bleiben dauerhaft
   # erhalten, unabhängig von der Aufbewahrung des Rohverlaufs (Standard 10 Tage).
   # Der Verbrauch wird als Änderung des Gesamtverbrauchs je Zeitraum gezeigt,

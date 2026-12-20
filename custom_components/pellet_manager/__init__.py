@@ -35,7 +35,10 @@ async def async_setup(hass, config):
         manager = entry.runtime_data
         ledger = manager.meter.ledger
         if call.service == "get_history":
-            return {"transactions": [row.copy() for row in ledger.journal]}
+            result = {"transactions": [row.copy() for row in ledger.journal]}
+            if manager.suction is not None:
+                result["refills"] = [row.copy() for row in manager.suction.intervals]
+            return result
         manager.refresh_inputs()
         now = manager.meter.last
         try:
@@ -95,6 +98,8 @@ async def async_setup_entry(hass, entry):
     manager = Manager(hass, entry)
     manager.meter = Meter(await manager.repo.load(entry.data["stock"]))
     entry.runtime_data = manager
+    if manager.watch_suction:
+        manager.suction = await manager.repo.load_suction()
     manager.refresh_inputs()
     entry.async_on_unload(
         async_track_state_change_event(
@@ -117,4 +122,4 @@ async def async_unload_entry(hass, entry):
 
 
 async def async_remove_entry(hass, entry):
-    await Repository(hass, entry).store.async_remove()
+    await Repository(hass, entry).remove()

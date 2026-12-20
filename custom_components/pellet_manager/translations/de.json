@@ -69,15 +69,25 @@
           "heat": "Heizwert (kWh/kg)",
           "efficiency": "Wirkungsgrad (0–1)",
           "alpha": "Lernrate (0–1)",
-          "bitmask": "ÖkoFEN-Bitmaske (nur wenn 16 für Leistungsbrand steht)"
-        }
+          "bitmask": "ÖkoFEN-Bitmaske (nur wenn 16 für Leistungsbrand steht)",
+          "suction_min": "Kürzester gültiger Saugvorgang (s)",
+          "suction_max": "Längster gültiger Saugvorgang (s)",
+          "hopper": "Gemessene nutzbare Füllmenge (kg, 0 = unbekannt)",
+          "suction": "Befüllungen des Zwischenbehälters aus dem Betriebszustand erkennen",
+          "suction_code": "Zustandscode Saugen (ÖkoFEN: 7)",
+          "suction_times": "Feste Saugzeiten (HH:MM, kommagetrennt, z. B. 19:00)"
+        },
+        "description": "Optionale Diagnose: Der Betriebszustand meldet Saugvorgänge. Der Brennerverbrauch vom Ende einer Befüllung bis zum Beginn der nächsten füllstandsgesteuerten Befüllung entspricht einer nutzbaren Füllung. Die am Kessel eingestellten Saugzeiten eintragen, damit diese Läufe nicht als füllstandsgesteuert gelten. Die Ergebnisse werden nur verglichen und nie automatisch übernommen."
       }
     },
     "error": {
       "invalid_codes": "Ganze Zahlen mit Komma trennen. Bei ÖkoFEN zunächst nur 4 eingeben.",
       "invalid_rates": "Jede Stufe einmal mit kg/h angeben, z. B. 1=0.36,2=0.72.",
       "threshold": "Die Warnschwelle darf die Lagerkapazität nicht überschreiten.",
-      "invalid_inactive": "Ganze Zahlen mit Komma trennen. Ein Code darf nicht zugleich aktiv sein."
+      "invalid_inactive": "Ganze Zahlen mit Komma trennen. Ein Code darf nicht zugleich aktiv sein.",
+      "suction_limits": "Der längste Saugvorgang muss länger als der kürzeste sein.",
+      "invalid_times": "Zeiten als HH:MM eingeben, durch Kommas getrennt.",
+      "suction_active": "Der Saugcode darf kein aktiver Code sein."
     }
   },
   "entity": {
@@ -149,6 +159,12 @@
       },
       "warning_days": {
         "name": "Zeit bis zur Warnschwelle"
+      },
+      "refills": {
+        "name": "Befüllungen Zwischenbehälter"
+      },
+      "refill_consumption": {
+        "name": "Geschätzter Verbrauch je Behälterfüllung"
       }
     },
     "binary_sensor": {
@@ -157,6 +173,9 @@
       },
       "invalid": {
         "name": "Ungültige Quelldaten"
+      },
+      "suction": {
+        "name": "Saugen aktiv"
       }
     }
   },
@@ -211,7 +230,7 @@
     },
     "get_history": {
       "name": "Journal abrufen",
-      "description": "Liefert die gespeicherten Buchungen.",
+      "description": "Liefert die Buchungen und, mit Saugerkennung, die Befüllungsintervalle.",
       "fields": {
         "config_entry_id": {
           "name": "Anlage"

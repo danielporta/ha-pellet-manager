@@ -248,6 +248,7 @@ async def run(path):
     assert first.runtime_data.data.quality == "ok"
     assert first.runtime_data.data.rate == 0
     assert first.runtime_data.data.ledger.calibrated == pytest.approx(10.24)
+    await suction(hass, first, er)
     for model, value, unit in (
         ("modulation", 50, "%"),
         ("levels", 3, None),
@@ -302,3 +303,124 @@ async def run(path):
     assert all(
         state.state == "unavailable" for state in hass.states.async_all("binary_sensor")
     )
+
+
+async def suction(hass, entry, er):
+    """Suction from the state code: a top-up and one level-triggered fill."""
+    registry = er.async_get(hass)
+
+    def entity(platform, key):
+        return registry.async_get_entity_id(
+            platform, "pellet_manager", f"{entry.entry_id}_{key}"
+        )
+
+    assert entity("binary_sensor", "suction") is None
+    options = await hass.config_entries.options.async_init(entry.entry_id)
+    for wrong, error in (
+        ({"suction_times": "25:00"}, {"suction_times": "invalid_times"}),
+        ({"suction_code": 4}, {"suction_code": "suction_active"}),
+        ({"suction_min": 600, "suction_max": 600}, {"suction_max": "suction_limits"}),
+    ):
+        invalid = await hass.config_entries.options.async_configure(
+            options["flow_id"], {"suction": True, **wrong}
+        )
+        assert invalid["errors"] == error
+    # The first entry uses the ÖkoFEN bitmask: suction 7 is 128, full burn 16.
+    # Fill gaps of the controlled clock below stay within the freshness limit.
+    await hass.config_entries.options.async_configure(
+        options["flow_id"],
+        {"suction": True, "suction_times": "19:00", "freshness": 86400},
+    )
+    await hass.async_block_till_done()
+    manager = entry.runtime_data
+    assert manager.suction is not None
+    running = entity("binary_sensor", "suction")
+    assert running and entity("sensor", "refills")
+    hass.states.async_set("sensor.a_state", 16)
+    hass.states.async_set("sensor.a_feed", 1, {"unit_of_measurement": "s"})
+    hass.states.async_set("sensor.a_pause", 1, {"unit_of_measurement": "s"})
+    await hass.async_block_till_done()
+    assert manager.meter.rate == pytest.approx(5.12)
+    from homeassistant.util import dt as dt_util
+
+    # Start the controlled clock shortly after a local midnight.
+    today = dt_util.start_of_local_day(dt_util.now()).timestamp()
+    base = today + 86400 if today + 3600 < manager.clock() else today
+    base = max(base, manager.clock() + 1)
+    now = [base]
+    last = [16]
+    manager.clock = lambda: now[0]
+
+    def report(state):
+        hass.states.async_set("sensor.a_state", state, timestamp=now[0])
+        for key in ("feed", "pause"):
+            hass.states.async_set(
+                f"sensor.a_{key}", 1, {"unit_of_measurement": "s"}, timestamp=now[0]
+            )
+
+    async def at(seconds, code=None):
+        """Report every 30 s like the source. Unchanged values fire no event,
+        so run the 30 s timer refresh by hand."""
+        while now[0] < base + seconds - 30:
+            now[0] += 30
+            report(last[0])
+            manager.refresh_inputs()
+            await hass.async_block_till_done()
+        now[0] = base + seconds
+        last[0] = last[0] if code is None else code
+        report(last[0])
+        manager.refresh_inputs()
+        await hass.async_block_till_done()
+
+    async def refill(start, length):
+        await at(start, 128)
+        await at(start + length // 2, 128)
+        await at(start + length, 16)
+
+    await at(30)
+    await refill(60, 210)
+    assert hass.states.get(running).state == "off"
+    # Scheduled top-up at 19:00 local, then a level-triggered fill.
+    evening = (
+        dt_util.start_of_local_day(
+            dt_util.as_local(dt_util.utc_from_timestamp(base))
+        ).timestamp()
+        + 19 * 3600
+        - base
+    )
+    await at(evening - 600)
+    await at(evening + 12, 128)
+    assert hass.states.get(running).state == "on"
+    await at(evening + 102, 16)
+    await refill(evening + 6 * 3600, 240)
+    scheduled, level = manager.suction.intervals
+    assert scheduled["kind"] == "scheduled" and not scheduled["valid"]
+    assert scheduled["run_s"] == 90
+    assert level["valid"] and level["run_s"] == 240
+    assert level["end"] - level["start"] == pytest.approx(6 * 3600 - 102)
+    assert level["kg"] == pytest.approx(5.12 * (6 * 3600 - 102) / 3600)
+    assert level["active_s"] == pytest.approx(6 * 3600 - 102)
+    assert hass.states.get(entity("sensor", "refills")).state == "3"
+    history = await hass.services.async_call(
+        "pellet_manager",
+        "get_history",
+        {"config_entry_id": entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    assert history["refills"] == [scheduled, level]
+    # Diagnostics never touch the stock or the calibration.
+    assert manager.meter.ledger.calibrated == pytest.approx(10.24)
+    await manager.repo.save()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.runtime_data.suction.intervals == [scheduled, level]
+    assert entry.runtime_data.suction.anchor is None
+    # Switching detection off removes its entities.
+    options = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        options["flow_id"], {"suction": False}
+    )
+    await hass.async_block_till_done()
+    assert entry.runtime_data.suction is None
+    assert entity("binary_sensor", "suction") is None
+    assert entity("sensor", "refill_consumption") is None

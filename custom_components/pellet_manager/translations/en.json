@@ -69,15 +69,25 @@
           "heat": "Heating value (kWh/kg)",
           "efficiency": "Efficiency (0–1)",
           "alpha": "Learning rate (0–1)",
-          "bitmask": "ÖkoFEN bitmask (only if 16 means full burn)"
-        }
+          "bitmask": "ÖkoFEN bitmask (only if 16 means full burn)",
+          "suction_min": "Shortest valid suction run (s)",
+          "suction_max": "Longest valid suction run (s)",
+          "hopper": "Measured usable hopper fill (kg, 0 = unknown)",
+          "suction": "Detect hopper refills from the operating state",
+          "suction_code": "Suction state code (ÖkoFEN: 7)",
+          "suction_times": "Scheduled suction times (HH:MM, comma-separated, e.g. 19:00)"
+        },
+        "description": "Optional diagnostics: the operating state reports suction runs. Burner consumption from the end of a refill to the start of the next level-triggered refill is one usable hopper fill. Enter the suction times configured at the boiler so these runs are not mistaken for level-triggered ones. Results are only compared, never applied automatically."
       }
     },
     "error": {
       "invalid_codes": "Enter comma-separated integers. For ÖkoFEN start with 4 only.",
       "invalid_rates": "Specify each level once with kg/h, e.g. 1=0.36,2=0.72.",
       "threshold": "The threshold must not exceed the storage capacity.",
-      "invalid_inactive": "Enter comma-separated integers. A code must not also be active."
+      "invalid_inactive": "Enter comma-separated integers. A code must not also be active.",
+      "suction_limits": "The longest run must exceed the shortest run.",
+      "invalid_times": "Enter times as HH:MM, separated by commas.",
+      "suction_active": "The suction code must not be an active code."
     }
   },
   "entity": {
@@ -149,6 +159,12 @@
       },
       "warning_days": {
         "name": "Time to low stock"
+      },
+      "refills": {
+        "name": "Hopper refills"
+      },
+      "refill_consumption": {
+        "name": "Estimated consumption per hopper fill"
       }
     },
     "binary_sensor": {
@@ -157,6 +173,9 @@
       },
       "invalid": {
         "name": "Invalid source data"
+      },
+      "suction": {
+        "name": "Suction running"
       }
     }
   },
@@ -211,7 +230,7 @@
     },
     "get_history": {
       "name": "Get history",
-      "description": "Return recorded transactions.",
+      "description": "Return recorded transactions and, with suction detection, refill intervals.",
       "fields": {
         "config_entry_id": {
           "name": "Installation"

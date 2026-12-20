@@ -1,5 +1,6 @@
 """One versioned HA store per entry."""
 
+import logging
 from dataclasses import asdict
 from math import isfinite
 from pathlib import Path
@@ -8,6 +9,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .accounting import Ledger
+from .suction import SuctionLog
+
+LOGGER = logging.getLogger(__name__)
 
 
 def restore(saved, limit):
@@ -73,6 +77,23 @@ class Repository:
             hass, 1, f"pellet_manager.{entry.entry_id}", atomic_writes=True
         )
         self.pending = False
+        # Diagnostics live in their own store so that a damaged or newer file
+        # never blocks stock accounting, and a downgrade keeps working.
+        self.suction_store = Store(
+            hass, 1, f"pellet_manager.{entry.entry_id}.suction", atomic_writes=True
+        )
+        self.suction = None
+
+    async def load_suction(self):
+        saved = await self.suction_store.async_load()
+        try:
+            self.suction = SuctionLog() if saved is None else SuctionLog.load(saved)
+        except (TypeError, ValueError):
+            LOGGER.warning(
+                "Ignoring invalid suction diagnostics in %s", self.suction_store.path
+            )
+            self.suction = SuctionLog()
+        return self.suction
 
     async def load(self, initial):
         saved = await self.store.async_load()
@@ -90,6 +111,8 @@ class Repository:
         if not self.pending:
             self.pending = True
             self.store.async_delay_save(self.snapshot, 60)
+            if self.suction is not None:
+                self.suction_store.async_delay_save(self.suction.dump, 60)
 
     def snapshot(self):
         self.pending = False
@@ -97,3 +120,9 @@ class Repository:
 
     async def save(self):
         await self.store.async_save(self.snapshot())
+        if self.suction is not None:
+            await self.suction_store.async_save(self.suction.dump())
+
+    async def remove(self):
+        await self.store.async_remove()
+        await self.suction_store.async_remove()

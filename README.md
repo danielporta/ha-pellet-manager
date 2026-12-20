@@ -1,6 +1,6 @@
 # Pellet Manager
 
-Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.0.6** wurde lokal mit synthetischen Daten unter Home Assistant Core 2025.12.5 getestet. Die CI prüft zusätzlich Core 2026.12.2. Die Validierung am Referenzkessel steht aus.
+Pellet Manager schätzt den Pelletverbrauch aus vorhandenen Home-Assistant-Sensoren. Die Integration liest ausschließlich HA-Zustände. Sie baut keine Verbindung zum Kessel auf und verändert keine Einstellungen. Version **1.1.0** wurde lokal mit synthetischen Daten unter Home Assistant Core 2025.12.5 getestet. Die CI prüft zusätzlich Core 2026.12.2. Die Validierung am Referenzkessel steht aus.
 
 ## Installation
 
@@ -92,6 +92,36 @@ Mit `pellet_manager.get_history` und `config_entry_id` als einzigem Feld liefert
 
 Die exponentielle Glättung verwendet `neu = bisher × (1 + Lernrate × (tatsächlich / geschätzt − 1))`. Voreingestellt sind 0,15. Ein Vorschlag setzt mindestens 24 Stunden, 50 kg geschätzten Verbrauch, 95 % Abdeckung der verstrichenen Zeit und ein Verhältnis zwischen 0,5 und 2 voraus. Das sind vorsichtige Softwarevorgaben ohne Messnachweis für diese Anlage. Eine ungenaue Füllstandsschätzung oder ein Lieferschein allein reicht als Referenz nicht aus.
 
+## Befüllungen des Zwischenbehälters (optional, ab 1.1.0)
+
+Bei Kesseln mit Saugsystem meldet der Betriebszustand das Saugen. Bei ÖkoFEN ist das `L_state = 7` bzw. `L_statetext = „Saugen“`, mit Bitmaske 128. Daraus erkennt die Integration Befüllungen des Zwischenbehälters. Die Funktion dient nur der Diagnose. Sie verändert weder Bestand noch Verbrauch noch Kalibrierung. Hintergrund, Befunde der Referenzanlage und Grenzen stehen in [docs/saugsystem-und-kalibrierung.md](docs/saugsystem-und-kalibrierung.md).
+
+**Idee:** Jeder Saugvorgang endet mit vollem Behälter. Ein füllstandsgesteuerter Saugvorgang beginnt, wenn der Füllstandsmelder „leer“ meldet. Vom Ende eines beliebigen Saugvorgangs bis zum Beginn des nächsten füllstandsgesteuerten verbrennt der Kessel daher jedes Mal dieselbe nutzbare Füllmenge. Die Brennerschätzung je Intervall sollte nahezu konstant sein. Ihre Streuung zeigt Modellfehler. Weil Schnecke und Behälter volumetrisch arbeiten, hängt das kaum von der Schüttdichte ab. Absolute Kilogramm liefert das Verfahren allein nicht, dafür braucht es eine Bestandsmessung oder eine gewogene Füllung.
+
+Saugvorgänge zu fest eingestellten Saugzeiten beginnen bei unbekanntem Füllstand. Sie schließen kein Intervall ab, beenden aber das vorherige und starten nach dem Saugen ein neues. Ein Saugvorgang gilt als zeitgesteuert, wenn er zwischen 60 s vor und 300 s nach einer eingetragenen Saugzeit beginnt, gerechnet in der HA-Zeitzone.
+
+**Einrichtung:** Unter „Konfigurieren“ die Erkennung einschalten und die am Kessel eingestellten Saugzeiten eintragen, z. B. `19:00`. Der Eintrag lädt danach neu. Beim Ausschalten verschwinden die zugehörigen Entitäten wieder. Für das Zählermodell steht die Funktion nicht zur Verfügung, weil es keinen Zustand gibt.
+
+| Option | Standard | Bedeutung |
+| --- | --- | --- |
+| Zustandscode Saugen | 7 | Bei eingeschalteter Bitmaske ebenfalls 7. Darf kein aktiver Code sein. |
+| Feste Saugzeiten | leer | HH:MM, kommagetrennt |
+| Kürzester gültiger Saugvorgang | 30 s | Kürzere Läufe verwerfen das nächste Intervall. |
+| Längster gültiger Saugvorgang | 1800 s | Längere Läufe, etwa bei leerem Lager oder Teilfüllung, verwerfen das nächste Intervall. |
+| Gemessene nutzbare Füllmenge | 0 = unbekannt | Nur zur Anzeige des Verhältnisses „Füllmenge / Median der Schätzung“. |
+
+Die Erkennung liest nur den Zustand. Fehler bei Förder- oder Pausenzeit stören sie daher nicht. Der Zustand muss mindestens alle 75 s frisch gemeldet werden, die ÖkoFEN-Integration meldet etwa alle 30 s. Eine längere Lücke, ein Neustart von HA, ein Neuladen des Eintrags, eine Lücke während des Saugens oder ein beim Start schon laufender Saugvorgang verwerfen das laufende Intervall, weil eine Befüllung verpasst worden sein könnte. Gültig ist ein Intervall bei mindestens 95 % Datenabdeckung, positiver Schätzung und unveränderter Förderleistung, unveränderten aktiven und inaktiven Codes und Bitmaske. Beginn und Ende sind auf das Abfrageraster genau, also etwa ±30 s.
+
+| Entität (Diagnose) | Inhalt |
+| --- | --- |
+| Saugen aktiv | Meldet der Kessel gerade Saugen? |
+| Befüllungen Zwischenbehälter | Anzahl gültiger Saugvorgänge. Attribut `last_run` mit Beginn, Ende, Dauer, Art (`level` oder `scheduled`) und Gültigkeit. |
+| Geschätzter Verbrauch je Behälterfüllung | Median der Brennerschätzung über die letzten bis zu 10 gültigen füllstandsgesteuerten Intervalle, ab 3 Intervallen. Attribute: `last_kg`, `valid_intervals`, `spread_pct` (Standardabweichung / Mittel) und `ratio`. |
+
+`pellet_manager.get_history` liefert zusätzlich `refills` mit bis zu 100 Intervallen. Jedes enthält Beginn, Ende, `kg`, `coverage`, `active_s` (Zeit in aktiven Codes), `startup_s` (Zeit in Start, Zündung und Softstart, Codes 1–3), `kind`, `valid` sowie `run_s` und `run_ok` des anschließenden Saugvorgangs. Damit lässt sich außerhalb von HA etwa der Verbrauch je Füllung gegen `active_s` und `startup_s` regressieren oder die Saugdauer gegen die vorher verbrannte Menge. Die Saugdauer enthält eine Anlaufphase und ist deshalb nur bedingt ein Mengenmaß. Die Zustandszeiten zählen nur gültig abgedeckte Sekunden. Die Diagnose liegt in einer eigenen Speicherdatei. Ist sie beschädigt, beginnt sie mit einer Warnung leer, ohne die Bestandsbuchhaltung zu blockieren.
+
+An der Referenzanlage ergab ein Nachspielen des Zustandsverlaufs von sechs Tagen sechs gültige Intervalle mit etwa 6,1 h Leistungsbrand und 1,6 % Streuung. Die Integration selbst ist dort noch nicht im Betrieb erprobt.
+
 ## Speicherung und Upgrade von 0.1.0
 
 Vor dem Upgrade ein HA-Backup anlegen und die Integrationsdateien bei erhaltenem Konfigurationseintrag aktualisieren. Bestehende Einträge verwenden weiterhin `auger`. Bestand, Zähler, Perioden und manuelle Einstellungen bleiben erhalten. Die neue Tageshistorie beginnt beim Upgrade. Ein Downgrade erfordert das zugehörige Backup. Bei beschädigter Speicherdatei den Speicherstand aus einem Backup wiederherstellen. Die Fehlermeldung nennt den Dateipfad. Wer bewusst neu beginnen will, entfernt die Datei samt ihren `.corrupt.*`-Kopien.
@@ -109,7 +139,7 @@ Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Regulä
 
 ## Entwicklung
 
-`model.py` enthält Berechnung und Buchungen, `storage.py` die Persistenz. Der HA-Adapter in `__init__.py` verbindet Ereignisse und Aktionen mit den Entitätsplattformen. Tests mit Python 3.13 oder 3.14 (passende Version in der ersten Zeile wählen) im Repository-Stamm ausführen.
+`model.py` enthält Berechnung und Buchungen, `suction.py` die Erkennung der Befüllungen, `storage.py` die Persistenz. Der HA-Adapter in `__init__.py` verbindet Ereignisse und Aktionen mit den Entitätsplattformen. Tests mit Python 3.13 oder 3.14 (passende Version in der ersten Zeile wählen) im Repository-Stamm ausführen.
 
 ```sh
 python3.13 -m venv .venv

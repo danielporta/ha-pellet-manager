@@ -4,7 +4,7 @@ from pathlib import Path
 import yaml
 from homeassistant.helpers.selector import selector
 
-from custom_components.pellet_manager.sensor import SENSORS
+from custom_components.pellet_manager.sensor import SENSORS, SUCTION
 
 
 def test_package():
@@ -23,5 +23,5 @@ def test_package():
             selector(field["selector"])
     for lang in ("de", "en"):
         data = json.loads((root / f"translations/{lang}.json").read_text())
-        assert data["entity"]["sensor"].keys() == SENSORS.keys()
+        assert data["entity"]["sensor"].keys() == {**SENSORS, **SUCTION}.keys()
         assert data["services"].keys() == services.keys()

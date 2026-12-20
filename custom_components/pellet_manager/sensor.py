@@ -1,7 +1,8 @@
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.components.sensor import SensorStateClass as State
+from homeassistant.const import EntityCategory
 
-from .entity import PelletEntity
+from .entity import PelletEntity, prune
 
 # Each period is derived from the same cumulative counter.
 SENSORS = {
@@ -23,6 +24,12 @@ SENSORS = {
     **{key + "_cost": ("EUR", None) for key in ("day", "month", "year")},
 }
 
+# Only with suction detection. Diagnostics, they never feed the stock.
+SUCTION = {
+    "refills": (None, State.TOTAL_INCREASING),
+    "refill_consumption": ("kg", State.MEASUREMENT),
+}
+
 
 # Rounded states keep the recorder from storing a row for every 30 s update.
 # Calculations and persisted totals stay unrounded.
@@ -42,6 +49,7 @@ DIGITS = {
     "coverage": 1,
     **{key: 1 for key in ("day", "month", "year")},
     **{key + "_cost": 2 for key in ("day", "month", "year")},
+    "refill_consumption": 1,
 }
 
 
@@ -55,6 +63,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         or "modulation" not in entry.runtime_data.ids
     ):
         keys.remove("comparison")
+    if entry.runtime_data.suction is not None:
+        keys += list(SUCTION)
+    else:
+        prune(hass, entry, "sensor", SUCTION)
     async_add_entities(PelletSensor(entry, key) for key in keys)
 
 
@@ -72,7 +84,12 @@ class PelletSensor(PelletEntity, SensorEntity):
                 "reset",
                 "baseline",
             ]
-        self._attr_native_unit_of_measurement, self._attr_state_class = SENSORS[key]
+        if key in SUCTION:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self._attr_native_unit_of_measurement, self._attr_state_class = {
+            **SENSORS,
+            **SUCTION,
+        }[key]
 
     @property
     def native_value(self):
@@ -89,6 +106,10 @@ class PelletSensor(PelletEntity, SensorEntity):
         settings = self.coordinator.settings
         if key == "quality":
             return meter.quality
+        if key == "refills":
+            return self.coordinator.suction.count
+        if key == "refill_consumption":
+            return self.refill_summary()["median"]
         if key == "comparison":
             return meter.comparison
         if key == "calibration":
@@ -123,8 +144,19 @@ class PelletSensor(PelletEntity, SensorEntity):
             return kg * price / 1000 if price else None
         return kg
 
+    def refill_summary(self):
+        return self.coordinator.suction.summary(
+            self.coordinator.settings.get("hopper") or None
+        )
+
     @property
     def extra_state_attributes(self):
+        if self.translation_key == "refills":
+            return {"last_run": self.coordinator.suction.last_run}
+        if self.translation_key == "refill_consumption":
+            summary = self.refill_summary()
+            summary.pop("median")
+            return summary
         if self.translation_key == "quality":
             return {
                 "valid_days_7": self.coordinator.history[7][1],

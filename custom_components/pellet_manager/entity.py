@@ -16,3 +16,16 @@ class PelletEntity(CoordinatorEntity):
             name=entry.title,
             entry_type=DeviceEntryType.SERVICE,
         )
+
+
+def prune(hass, entry, platform, keys):
+    """Drop entities of an optional feature that is no longer configured."""
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    for key in keys:
+        entity_id = registry.async_get_entity_id(
+            platform, DOMAIN, f"{entry.entry_id}_{key}"
+        )
+        if entity_id:
+            registry.async_remove(entity_id)

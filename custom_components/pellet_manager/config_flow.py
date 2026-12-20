@@ -18,6 +18,7 @@ from .inputs import (
     sources,
 )
 from .model import UNITS
+from .suction import parse_times
 
 SENSOR = EntitySelector(EntitySelectorConfig(domain="sensor"))
 POSITIVE = vol.All(vol.Coerce(float), vol.Range(min=0.0001, max=1e6))
@@ -58,6 +59,49 @@ def tuning(values, initial=False):
                 FRACTION if key == "efficiency" else POSITIVE
             )
     return schema
+
+
+SUCTION = {
+    "suction_code": (7, 0, 65535),
+    "suction_min": (30, 1, 3600),
+    "suction_max": (1800, 60, 86400),
+    "hopper": (0, 0, 1000),
+}
+
+
+def suction_schema(values):
+    if values.get("model", "auger") == "counter":
+        return {}
+    return {
+        vol.Optional("suction", default=values.get("suction", False)): bool,
+        vol.Optional("suction_times", default=values.get("suction_times", "")): str,
+        **{
+            vol.Optional(key, default=values.get(key, default)): vol.All(
+                vol.Coerce(int if key == "suction_code" else float),
+                vol.Range(min=low, max=high),
+            )
+            for key, (default, low, high) in SUCTION.items()
+        },
+    }
+
+
+def suction_errors(config):
+    """Suction must be a state that never counts as consumption."""
+    errors = {}
+    if not config.get("suction"):
+        return errors
+    try:
+        parse_times(config.get("suction_times", ""))
+    except ValueError:
+        errors["suction_times"] = "invalid_times"
+    if config.get("suction_min", 30) >= config.get("suction_max", 1800):
+        errors["suction_max"] = "suction_limits"
+    try:
+        if config.get("suction_code", 7) in active_codes(config):
+            errors["suction_code"] = "suction_active"
+    except ValueError:
+        pass
+    return errors
 
 
 def suggested_sources(hass, model):
@@ -204,7 +248,9 @@ class Options(config_entries.OptionsFlow):
             values["auger"] = entry.runtime_data.capacity
         errors = {}
         if user_input is not None:
-            errors = settings_errors({**values, **user_input})
+            merged = {**values, **user_input}
+            errors = settings_errors(merged)
+            errors.update(suction_errors(merged))
             if user_input["threshold"] > entry.data["capacity"]:
                 errors["threshold"] = "threshold"
             if not errors:
@@ -214,6 +260,7 @@ class Options(config_entries.OptionsFlow):
         schema = {
             vol.Required("threshold", default=values["threshold"]): THRESHOLD,
             **tuning(values),
+            **suction_schema(values),
         }
         return self.async_show_form(
             step_id="init",
