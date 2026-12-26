@@ -8,7 +8,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .inputs import MODELS, active_codes, parse_input, primary, sources
-from .model import MAX_GAP
+from .model import MAX_GAP, seconds
 from .storage import Repository
 from .suction import TOLERANCE, Limits, is_scheduled, parse_times
 
@@ -30,7 +30,11 @@ class Manager(DataUpdateCoordinator):
         self.watch_suction = self.model != "counter" and bool(
             self.settings.get("suction")
         )
+        self.runtime_id = (
+            self.settings.get("runtime") if self.model != "counter" else None
+        )
         self.suction = None
+        self.bridge = None
         self.code = None
 
     def clock(self):
@@ -44,7 +48,7 @@ class Manager(DataUpdateCoordinator):
         values = {}
         expires = now + gap
         for key in keys:
-            state = self.hass.states.get(self.ids[key])
+            state = self.hass.states.get(self.ids.get(key) or self.settings.get(key))
             if not state or state.state in ("unknown", "unavailable"):
                 return {}, now, "missing"
             stamp = state.last_reported.timestamp()
@@ -97,9 +101,10 @@ class Manager(DataUpdateCoordinator):
                     )
                 except (ValueError, TypeError):
                     pass
-        ledger.allocate(
-            ledger.total - before, start or now, now, local, ledger.covered - covered
-        )
+        live = ledger.total - before
+        ledger.allocate(live, start or now, now, local, ledger.covered - covered)
+        if self.bridge is not None:
+            self.run_bridge(now, gap, live, ledger.covered - covered > 0)
         today = local(now)
         self.history = {n: ledger.history(today, n) for n in (7, 30)}
         self.repo.schedule()
@@ -115,6 +120,47 @@ class Manager(DataUpdateCoordinator):
                 self.code = parse_input(self.settings, "state", values["state"])
             except (KeyError, ValueError, TypeError, OverflowError):
                 pass
+
+    def run_bridge(self, now, gap, kg, covered):
+        """Book counter-based estimates for gaps once valid data returns."""
+        counter = None
+        values, quality = {}, "missing"
+        if self.settings.get("runtime"):  # gone until the pending reload
+            values, _, quality = self.read(["runtime"], now, gap)
+        if quality == "ok":
+            try:
+                raw, unit = values["runtime"]
+                counter = seconds(raw, unit.strip() if unit else unit) / 3600
+            except (KeyError, ValueError, TypeError, OverflowError):
+                pass
+        booking = self.bridge.sample(
+            now,
+            counter,
+            self.meter.rate is not None,
+            covered,
+            kg,
+            self.capacity if self.model == "auger" else 1,
+            self.bridge_key(),
+        )
+        if booking:
+            self.meter.ledger.backfill(
+                booking.kg,
+                booking.start,
+                booking.end,
+                now,
+                local,
+                hours=booking.hours,
+                ratio=booking.ratio,
+            )
+
+    def bridge_key(self):
+        s = self.settings
+        return [
+            self.model,
+            s.get("active", "4"),
+            s.get("inactive"),
+            s.get("bitmask", False),
+        ]
 
     def limits(self):
         s = self.settings
@@ -188,8 +234,9 @@ class Manager(DataUpdateCoordinator):
         self.settings = settings
         self.refresh_inputs()
         await self.repo.save()
-        if self.model != "counter" and bool(settings.get("suction")) != (
-            self.watch_suction
+        if self.model != "counter" and (
+            bool(settings.get("suction")) != self.watch_suction
+            or settings.get("runtime") != self.runtime_id
         ):
             # Suction entities and storage are only set up on a fresh start.
             hass.config_entries.async_schedule_reload(entry.entry_id)

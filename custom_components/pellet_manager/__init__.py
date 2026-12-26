@@ -99,7 +99,9 @@ async def async_setup_entry(hass, entry):
     manager.meter = Meter(await manager.repo.load(entry.data["stock"]))
     entry.runtime_data = manager
     if manager.watch_suction:
-        manager.suction = await manager.repo.load_suction()
+        manager.suction = await manager.repo.load_side("suction")
+    if manager.runtime_id:
+        manager.bridge = await manager.repo.load_side("bridge")
     manager.refresh_inputs()
     entry.async_on_unload(
         async_track_state_change_event(

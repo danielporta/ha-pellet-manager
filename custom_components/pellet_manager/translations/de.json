@@ -75,9 +75,10 @@
           "hopper": "Gemessene nutzbare Füllmenge (kg, 0 = unbekannt)",
           "suction": "Befüllungen des Zwischenbehälters aus dem Betriebszustand erkennen",
           "suction_code": "Zustandscode Saugen (ÖkoFEN: 7)",
-          "suction_times": "Feste Saugzeiten (HH:MM, kommagetrennt, z. B. 19:00)"
+          "suction_times": "Feste Saugzeiten (HH:MM, kommagetrennt, z. B. 19:00)",
+          "runtime": "Brennerstunden gesamt (optional, überbrückt Datenlücken)"
         },
-        "description": "Optionale Diagnose: Der Betriebszustand meldet Saugvorgänge. Der Brennerverbrauch vom Ende einer Befüllung bis zum Beginn der nächsten füllstandsgesteuerten Befüllung entspricht einer nutzbaren Füllung. Die am Kessel eingestellten Saugzeiten eintragen, damit diese Läufe nicht als füllstandsgesteuert gelten. Die Ergebnisse werden nur verglichen und nie automatisch übernommen."
+        "description": "Optionale Diagnose: Der Betriebszustand meldet Saugvorgänge. Der Brennerverbrauch vom Ende einer Befüllung bis zum Beginn der nächsten füllstandsgesteuerten Befüllung entspricht einer nutzbaren Füllung. Die am Kessel eingestellten Saugzeiten eintragen, damit diese Läufe nicht als füllstandsgesteuert gelten. Die Ergebnisse werden nur verglichen und nie automatisch übernommen. Optionale Brennerstunden gesamt (ÖkoFEN: L_runtime) überbrücken Lücken ab 10 Minuten, sobald 20 Zählerstunden gelernt sind. Jede Überbrückung wird sichtbar im Journal gebucht."
       }
     },
     "error": {
@@ -87,7 +88,10 @@
       "invalid_inactive": "Ganze Zahlen mit Komma trennen. Ein Code darf nicht zugleich aktiv sein.",
       "suction_limits": "Der längste Saugvorgang muss länger als der kürzeste sein.",
       "invalid_times": "Zeiten als HH:MM eingeben, durch Kommas getrennt.",
-      "suction_active": "Der Saugcode darf kein aktiver Code sein."
+      "suction_active": "Der Saugcode darf kein aktiver Code sein.",
+      "invalid_runtime": "Eine fortlaufende Dauer in h, min, s oder ms wählen.",
+      "duplicate": "Einen Sensor wählen, der keine Verbrauchsquelle ist.",
+      "missing_entity": "Sensor fehlt in Home Assistant. Auswahl prüfen."
     }
   },
   "entity": {

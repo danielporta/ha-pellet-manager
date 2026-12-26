@@ -85,6 +85,29 @@ def suction_schema(values):
     }
 
 
+def runtime_errors(hass, config):
+    """Optional cumulative burner hours that bridge data gaps."""
+    entity_id = config.get("runtime")
+    if not entity_id or config.get("model", "auger") == "counter":
+        return {}
+    if entity_id in (config.get(key) for key in sources(config)):
+        return {"runtime": "duplicate"}
+    state = hass.states.get(entity_id)
+    if state is None:
+        return {"runtime": "missing_entity"}
+    unit = (state.attributes.get("unit_of_measurement") or "").strip()
+    if state.state in ("unknown", "unavailable") and not unit:
+        return {}
+    if unit not in UNITS:
+        return {"runtime": "invalid_runtime"}
+    if state.state not in ("unknown", "unavailable"):
+        try:
+            parse_input(config, "feed", (state.state, unit))
+        except (ValueError, KeyError, TypeError, OverflowError):
+            return {"runtime": "invalid_runtime"}
+    return {}
+
+
 def suction_errors(config):
     """Suction must be a state that never counts as consumption."""
     errors = {}
@@ -249,23 +272,34 @@ class Options(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             merged = {**values, **user_input}
+            if "runtime" not in user_input:
+                merged.pop("runtime", None)
             errors = settings_errors(merged)
             errors.update(suction_errors(merged))
+            errors.update(runtime_errors(self.hass, merged))
             if user_input["threshold"] > entry.data["capacity"]:
                 errors["threshold"] = "threshold"
             if not errors:
-                return self.async_create_entry(
-                    title="", data={**entry.options, **user_input}
-                )
+                data = {**entry.options, **user_input}
+                # A cleared optional selector is left out of user_input.
+                if "runtime" not in user_input:
+                    data.pop("runtime", None)
+                return self.async_create_entry(title="", data=data)
         schema = {
             vol.Required("threshold", default=values["threshold"]): THRESHOLD,
             **tuning(values),
-            **suction_schema(values),
         }
+        suggested = user_input
+        if values.get("model", "auger") != "counter":
+            schema[vol.Optional("runtime")] = SENSOR
+            # Only an existing choice: bridging must be switched on deliberately.
+            if suggested is None and values.get("runtime"):
+                suggested = {"runtime": values["runtime"]}
+        schema.update(suction_schema(values))
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(schema), user_input
+                vol.Schema(schema), suggested
             ),
             errors=errors,
         )

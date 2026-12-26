@@ -55,7 +55,7 @@ Der Startwert 9,42 kg/h ist eine Näherung aus 20 kW, 4,8 kWh/kg, 90 % Wirkungsg
 
 Bei Zustandsänderungen und alle 30 Sekunden prüft die Integration den HA-Zustand. Für ein gültiges Intervall multipliziert sie die vorherige Rate mit der verstrichenen Zeit in Stunden (linke Rechteckregel). Beide Endpunkte müssen gültig sein. Überschreitet das Alter einer benötigten HA-Meldung oder der Abstand der Auswertungen die Frischefrist, entfällt das Intervall. Standard sind 300 Sekunden, einstellbar von 30 bis 86400 Sekunden. Bei zeitversetzten Aktualisierungen werden die jeweils letzten gültigen Werte kombiniert. Kurze Zwischenzustände können die Schätzung beeinflussen. Auch unveränderte Werte müssen regelmäßig gemeldet werden. Ein HA-Bericht garantiert keine frische Gerätemessung.
 
-Die Datenabdeckung zeigt den Anteil gezählter Sekunden an der überwachten Laufzeit, einschließlich gültiger Stillstandszeiten. HA-Ausfallzeiten bleiben außen vor. „Ungültige Quelldaten“ meldet aktuelle Lücken. Bei Lücken bleiben Bestand und Gesamtverbrauch stehen. Ein leerer Schätzbestand begrenzt den Verbrauchszähler nicht.
+Die Datenabdeckung zeigt den Anteil gezählter Sekunden an der überwachten Laufzeit, einschließlich gültiger Stillstandszeiten. HA-Ausfallzeiten bleiben außen vor. „Ungültige Quelldaten“ meldet aktuelle Lücken. Bei Lücken bleiben Bestand und Gesamtverbrauch stehen, sofern sie nicht über den optionalen Brennerstundenzähler überbrückt werden (siehe unten). Ein leerer Schätzbestand begrenzt den Verbrauchszähler nicht.
 
 Tages-, Monats- und Jahreswerte richten sich nach der HA-Zeitzone. Intervalle über Mitternacht werden aufgeteilt. Die Zeiträume überlappen sich und dürfen nicht addiert werden. Für eigene Langzeitstatistiken den Gesamtverbrauch verwenden. Die Kosten bewerten den gesamten jeweiligen Zeitraum mit dem **aktuellen** Preis, auch nach einer Preisänderung.
 
@@ -91,6 +91,18 @@ Mit `pellet_manager.get_history` und `config_entry_id` als einzigem Feld liefert
 4. Den Sensor „Kalibriervorschlag“ und die Bilanz im Journal prüfen. `pellet_manager.apply_calibration` mit der Eintrags-ID übernimmt den Vorschlag ab sofort. Der Sensor „Aktuelle Förderleistung“ zeigt den wirksamen Wert. Die Optionen zeigen ab 1.0.3 die wirksame Förderleistung. Bleibt der Wert unverändert, bleibt die Kalibrierung erhalten. Ein geänderter Wert ersetzt die gelernte Förderleistung. Nach der Übernahme eine neue Referenzmessung beginnen.
 
 Die exponentielle Glättung verwendet `neu = bisher × (1 + Lernrate × (tatsächlich / geschätzt − 1))`. Voreingestellt sind 0,15. Ein Vorschlag setzt mindestens 24 Stunden, 50 kg geschätzten Verbrauch, 95 % Abdeckung der verstrichenen Zeit und ein Verhältnis zwischen 0,5 und 2 voraus. Das sind vorsichtige Softwarevorgaben ohne Messnachweis für diese Anlage. Eine ungenaue Füllstandsschätzung oder ein Lieferschein allein reicht als Referenz nicht aus.
+
+## Datenlücken über Brennerstunden überbrücken (optional, ab 1.1.0)
+
+Fällt die Datenquelle aus, etwa weil der Kessel im Netzwerk nicht erreichbar ist oder HA neu startet, zählt die Schätzung in dieser Zeit nichts. Liefert der Kessel einen fortlaufenden Brennerstundenzähler (ÖkoFEN: `L_runtime`, in h), kann die Integration solche Lücken nachträglich überbrücken. Den Zähler unter „Konfigurieren“ auswählen. Das Feld wird bewusst nicht vorausgefüllt. Ein leeres Feld schaltet die Funktion wieder ab.
+
+- **Lernen:** Solange die Daten gültig sind, laufen Schätzung und Zähler nebeneinander. Daraus ergibt sich das Verhältnis „kg je Zählerstunde“. Beim Modell `auger` wird es je Einheit Förderleistung gelernt, eine Kalibrierung wirkt also auch auf spätere Überbrückungen. Neue aktive oder inaktive Codes oder eine geänderte Bitmaske starten das Lernen neu.
+- **Überbrücken:** Endet eine Lücke von mindestens 10 Minuten, wird die Zählerdifferenz über die Lücke mit diesem Verhältnis in kg umgerechnet. Das gilt auch für die Zeit, in der HA nicht lief. Die letzte Rate wird nie fortgeschrieben.
+- **Bedingungen:** Gebucht wird erst ab 20 gelernten Zählerstunden. Abgelehnt und gezählt werden ein Rückgang des Zählers und ein Anstieg um mehr als die verstrichene Zeit plus eine Stunde. Kürzere Lücken bleiben wie bisher ungezählt.
+- **Buchung:** Jede Überbrückung steht als `bridge_gap` im Journal (`get_history`), mit Beginn, Ende, Zählerstunden, Verhältnis und Bestand vorher und nachher. Die Menge wird gleichmäßig über die Lücke auf die Kalendertage verteilt. Die überbrückte Zeit zählt für die Vollständigkeit der 7- und 30-Tage-Werte. Die Datenabdeckung zeigt weiterhin nur direkt gemessene Zeit. Ihre Attribute `bridged_kg`, `bridged_hours`, `bridge_ratio`, `learned_counter_hours` und `rejected_bridges` zeigen den Stand.
+- **Genauigkeit:** Der ÖkoFEN-Zähler meldet nur volle Stunden, je Lücke also etwa ±1 Zählerstunde, bei der Referenzanlage rund ±4 kg. Er zählt etwas mehr als den reinen Leistungsbrand. Das Verhältnis gleicht das im Mittel aus, Unterschiede im Betriebsmuster nicht.
+
+An der Referenzanlage hätten die Daten seit dem 18.12. ein Verhältnis von 4,15 kg je Zählerstunde ergeben. Für den Netzwerkausfall am 25. und 26.12. wären 24,8 kg und 29,1 kg gebucht worden. Der Speicher liegt in einer eigenen Datei, eine beschädigte Datei startet das Lernen mit einer Warnung neu.
 
 ## Befüllungen des Zwischenbehälters (optional, ab 1.1.0)
 
@@ -128,6 +140,8 @@ Vor dem Upgrade ein HA-Backup anlegen und die Integrationsdateien bei erhaltenem
 
 Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Reguläre Änderungen werden bis zu 60 Sekunden gebündelt. Ab 1.0.6 geben die Sensoren gerundete Zustände aus, Mengen auf 0,1 kg, Prozentwerte auf 0,1 %, Raten auf 0,01 kg/h und Kosten auf 0,01 EUR. Dadurch schreibt der HA-Recorder nur bei sichtbaren Änderungen einen neuen Eintrag. Gerechnet und gespeichert wird weiterhin ungerundet. Bei einem Absturz kann das letzte Speicherintervall fehlen. Nach einem Neustart beginnt die Zeitmessung neu. Löschen des Eintrags entfernt dessen gespeicherten Stand. Für eine Neuinstallation oder ein Update daher nur die Integrationsdateien ersetzen und den Eintrag behalten. Quellsensoren und Lagerkapazität lassen sich nur durch Neuanlage ändern.
 
+[Automationsbeispiel](automation-quelldaten.yaml): Meldet in HA, wenn die Quelldaten länger als 30 Minuten ungültig sind, etwa weil der Kessel im Netzwerk nicht erreichbar ist, und entfernt die Meldung wieder, sobald Daten ankommen. Unter Einstellungen → Automationen → Neu → YAML bearbeiten einfügen und die IDs anpassen. Eine Benachrichtigung aufs Handy ist als Kommentar vorbereitet.
+
 [Dashboard-Beispiel](dashboard.yaml) als manuelle Karte einfügen und alle IDs anhand der erzeugten Entitäten ersetzen. Es werden ausschließlich eingebaute Karten verwendet. Die Statistik-Karten am Ende zeigen Tages- und Monatsverbrauch sowie den Bestand über lange Zeiträume. Sie lesen die dauerhaft gespeicherten Stundenstatistiken von HA und sind daher nicht auf die Aufbewahrungsdauer des Rohverlaufs begrenzt. Die Werte beginnen mit der Installation; ältere Zeiträume bleiben leer.
 
 ## Prüfung an der Referenzanlage
@@ -139,7 +153,7 @@ Pro Eintrag speichert HA die Zähler und den Bestand atomar in .storage. Regulä
 
 ## Entwicklung
 
-`model.py` enthält Berechnung und Buchungen, `suction.py` die Erkennung der Befüllungen, `storage.py` die Persistenz. Der HA-Adapter in `__init__.py` verbindet Ereignisse und Aktionen mit den Entitätsplattformen. Tests mit Python 3.13 oder 3.14 (passende Version in der ersten Zeile wählen) im Repository-Stamm ausführen.
+`model.py` enthält Berechnung und Buchungen, `suction.py` die Erkennung der Befüllungen, `bridge.py` die Überbrückung von Lücken, `storage.py` die Persistenz. Der HA-Adapter in `__init__.py` verbindet Ereignisse und Aktionen mit den Entitätsplattformen. Tests mit Python 3.13 oder 3.14 (passende Version in der ersten Zeile wählen) im Repository-Stamm ausführen.
 
 ```sh
 python3.13 -m venv .venv

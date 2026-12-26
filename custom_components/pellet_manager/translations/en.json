@@ -75,9 +75,10 @@
           "hopper": "Measured usable hopper fill (kg, 0 = unknown)",
           "suction": "Detect hopper refills from the operating state",
           "suction_code": "Suction state code (ÖkoFEN: 7)",
-          "suction_times": "Scheduled suction times (HH:MM, comma-separated, e.g. 19:00)"
+          "suction_times": "Scheduled suction times (HH:MM, comma-separated, e.g. 19:00)",
+          "runtime": "Cumulative burner hours (optional, bridges data gaps)"
         },
-        "description": "Optional diagnostics: the operating state reports suction runs. Burner consumption from the end of a refill to the start of the next level-triggered refill is one usable hopper fill. Enter the suction times configured at the boiler so these runs are not mistaken for level-triggered ones. Results are only compared, never applied automatically."
+        "description": "Optional diagnostics: the operating state reports suction runs. Burner consumption from the end of a refill to the start of the next level-triggered refill is one usable hopper fill. Enter the suction times configured at the boiler so these runs are not mistaken for level-triggered ones. Results are only compared, never applied automatically. Optional cumulative burner hours (ÖkoFEN: L_runtime) bridge gaps of at least 10 minutes once 20 counter hours have been learned; each bridge is booked visibly in the journal."
       }
     },
     "error": {
@@ -87,7 +88,10 @@
       "invalid_inactive": "Enter comma-separated integers. A code must not also be active.",
       "suction_limits": "The longest run must exceed the shortest run.",
       "invalid_times": "Enter times as HH:MM, separated by commas.",
-      "suction_active": "The suction code must not be an active code."
+      "suction_active": "The suction code must not be an active code.",
+      "invalid_runtime": "Select a cumulative duration in h, min, s or ms.",
+      "duplicate": "Choose a sensor that is not a consumption source.",
+      "missing_entity": "Sensor missing from Home Assistant. Check the selection."
     }
   },
   "entity": {

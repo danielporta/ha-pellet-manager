@@ -157,6 +157,18 @@ class PelletSensor(PelletEntity, SensorEntity):
             summary = self.refill_summary()
             summary.pop("median")
             return summary
+        if self.translation_key == "coverage" and self.coordinator.bridge:
+            bridge = self.coordinator.bridge
+            scale = (
+                self.coordinator.capacity if self.coordinator.model == "auger" else 1
+            )
+            return {
+                "bridged_kg": round(bridge.booked_kg, 1),
+                "bridged_hours": round(bridge.booked_s / 3600, 1),
+                "bridge_ratio": bridge.ratio(scale),
+                "learned_counter_hours": bridge.learn_h,
+                "rejected_bridges": bridge.rejected,
+            }
         if self.translation_key == "quality":
             return {
                 "valid_days_7": self.coordinator.history[7][1],

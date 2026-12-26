@@ -249,6 +249,7 @@ async def run(path):
     assert first.runtime_data.data.rate == 0
     assert first.runtime_data.data.ledger.calibrated == pytest.approx(10.24)
     await suction(hass, first, er)
+    await bridge(hass, first, er)
     for model, value, unit in (
         ("modulation", 50, "%"),
         ("levels", 3, None),
@@ -424,3 +425,82 @@ async def suction(hass, entry, er):
     assert entry.runtime_data.suction is None
     assert entity("binary_sensor", "suction") is None
     assert entity("sensor", "refill_consumption") is None
+
+
+async def bridge(hass, entry, er):
+    """Burner hours bridge a 10 h gap once 20 counter hours are learned."""
+    hass.states.async_set("sensor.a_runtime", 8000, {"unit_of_measurement": "kWh"})
+    options = await hass.config_entries.options.async_init(entry.entry_id)
+    # Never prefilled: bridging is switched on deliberately.
+    assert not any(
+        str(key) == "runtime" and (key.description or {}).get("suggested_value")
+        for key in options["data_schema"].schema
+    )
+    for wrong, error in (
+        ({"runtime": "sensor.a_runtime"}, "invalid_runtime"),
+        ({"runtime": "sensor.a_state"}, "duplicate"),
+        ({"runtime": "sensor.none"}, "missing_entity"),
+    ):
+        invalid = await hass.config_entries.options.async_configure(
+            options["flow_id"], wrong
+        )
+        assert invalid["errors"] == {"runtime": error}
+    hass.states.async_set("sensor.a_runtime", 8000, {"unit_of_measurement": "h"})
+    await hass.config_entries.options.async_configure(
+        options["flow_id"], {"runtime": "sensor.a_runtime"}
+    )
+    await hass.async_block_till_done()
+    manager = entry.runtime_data
+    assert manager.bridge is not None
+    ledger = manager.meter.ledger
+    base = manager.clock() + 1
+    now = [base]
+    manager.clock = lambda: now[0]
+
+    def report(state, hours):
+        hass.states.async_set("sensor.a_state", state, timestamp=now[0])
+        for key in ("feed", "pause"):
+            hass.states.async_set(
+                f"sensor.a_{key}", 1, {"unit_of_measurement": "s"}, timestamp=now[0]
+            )
+        hass.states.async_set(
+            "sensor.a_runtime", hours, {"unit_of_measurement": "h"}, timestamp=now[0]
+        )
+        manager.refresh_inputs()
+
+    # Full burn at 5.12 kg/h, the counter ticks once an hour.
+    for step in range(45):
+        now[0] = base + step * 1800
+        report(16, 8000 + step // 2)
+        await hass.async_block_till_done()
+    assert manager.bridge.ratio(manager.capacity) == pytest.approx(5.12)
+    before = ledger.total
+    now[0] += 1800
+    report("unavailable", 8022)
+    await hass.async_block_till_done()
+    now[0] += 10 * 3600
+    report(16, 8028)
+    await hass.async_block_till_done()
+    row = ledger.journal[-1]
+    assert row["action"] == "bridge_gap" and row["hours"] == 6
+    assert row["kg"] == pytest.approx(6 * 5.12)
+    assert ledger.total == pytest.approx(before + 6 * 5.12)
+    coverage = er.async_get(hass).async_get_entity_id(
+        "sensor", "pellet_manager", f"{entry.entry_id}_coverage"
+    )
+    attributes = hass.states.get(coverage).attributes
+    assert attributes["bridged_kg"] == pytest.approx(30.7)
+    assert attributes["learned_counter_hours"] == 22
+    await manager.repo.save()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.runtime_data.bridge.learn_h == 22
+    options = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in options["data_schema"].schema
+    }
+    assert suggested["runtime"] == "sensor.a_runtime"
+    await hass.config_entries.options.async_configure(options["flow_id"], {})
+    await hass.async_block_till_done()
+    assert "runtime" not in entry.options
+    assert entry.runtime_data.bridge is None

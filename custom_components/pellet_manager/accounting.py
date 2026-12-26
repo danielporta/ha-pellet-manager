@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import timedelta
+from math import isfinite
 
 
 @dataclass
@@ -110,6 +111,45 @@ class Ledger:
             row = self.daily.setdefault(day.isoformat(), [0, 0])
             row[0] += kg * share
             row[1] += covered * share
+
+    def backfill(self, kg, start, end, now, local, **details):
+        """Book an estimate for a past gap, spread evenly over its duration.
+
+        Each local date receives its time share, including the gap seconds,
+        so bridged days can complete the 7 and 30 day history. Running
+        day, month and year totals only take the share of their own period.
+        """
+        if not (isfinite(kg) and kg > 0 and end > start):
+            raise ValueError
+        self.record(
+            "bridge_gap",
+            now,
+            kg=kg,
+            start=start,
+            end=end,
+            before=self.stock,
+            after=max(0, self.stock - kg),
+            **details,
+        )
+        self.total += kg
+        self.stock = max(0, self.stock - kg)
+        current = local(now).date().isoformat()
+        t = start
+        while t < end:
+            moment = local(t)
+            midnight = moment.replace(hour=0, minute=0, second=0, microsecond=0)
+            boundary = (midnight + timedelta(days=1)).timestamp()
+            stop = min(end, boundary) if boundary > t else end
+            share = kg * (stop - t) / (end - start)
+            date = moment.date().isoformat()
+            row = self.daily.setdefault(date, [0, 0])
+            row[0] += share
+            row[1] += stop - t
+            for key, length in (("day", 10), ("month", 7), ("year", 4)):
+                label, value = self.periods.get(key, (None, 0))
+                if date[:length] == current[:length] == label:
+                    self.periods[key] = (label, value + share)
+            t = stop
 
     def history(self, local_now, days):
         midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
