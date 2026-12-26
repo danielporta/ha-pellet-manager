@@ -163,7 +163,7 @@ nach etwa 6 h Leistungsbrand seit dem letzten Saugen. Mindestens 2 Läufe je Art
 
 | Datum | Art (19:00 / Füllstand) | T0 | T1 | T2 | T3 | HA: Beginn 7 | HA: Ende 7 | Bemerkung |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | | |
+| 20.12.2026 | Füllstand | | | | | 12:35:29 | 12:39:29 (danach 1, Start) | 5,85 h Leistungsbrand seit letztem Saugende; HA-Dauer 240 s; Betreiber meldete Ende kurz vor 12:39:29 |
 
 Auswertung:
 

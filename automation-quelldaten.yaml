@@ -1,0 +1,48 @@
+# Benachrichtigung, wenn der Pellet Manager länger keine gültigen Kesseldaten bekommt.
+# IDs an die tatsächlich erzeugten Entitäten anpassen. Kurze Aussetzer beim
+# Zustandswechsel bleiben durch die Wartezeit von 30 Minuten unbeachtet.
+alias: Pellet Manager – Quelldaten ungültig
+description: >-
+  Meldet, wenn die Kesseldaten länger als 30 Minuten fehlen, ungültig oder veraltet
+  sind, und entfernt die Meldung, sobald wieder gültige Daten ankommen.
+mode: single
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.pellet_manager_ungultige_quelldaten
+    to: "on"
+    for: "00:30:00"
+    id: ausfall
+  - trigger: state
+    entity_id: binary_sensor.pellet_manager_ungultige_quelldaten
+    from: "on"
+    to: "off"
+    id: wieder_da
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: ausfall
+        sequence:
+          - action: persistent_notification.create
+            data:
+              notification_id: pellet_manager_quelldaten
+              title: Heizung liefert keine Daten
+              message: >-
+                Seit {{ as_timestamp(trigger.to_state.last_changed)
+                | timestamp_custom('%d.%m. %H:%M') }} sind die Kesseldaten ungültig
+                (Qualität: {{ states('sensor.pellet_manager_datenqualitat') }}).
+                Der Verbrauch wird in dieser Zeit nicht gezählt. Am Kessel prüfen,
+                ob er läuft und im Netzwerk erreichbar ist, danach die
+                Kessel-Integration neu laden.
+          # Optional zusätzlich aufs Handy, Dienst der HA-App eintragen:
+          # - action: notify.mobile_app_MEIN_HANDY
+          #   data:
+          #     title: Heizung liefert keine Daten
+          #     message: Kesseldaten seit 30 Minuten ungültig.
+      - conditions:
+          - condition: trigger
+            id: wieder_da
+        sequence:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: pellet_manager_quelldaten
